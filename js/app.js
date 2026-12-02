@@ -8,7 +8,7 @@
   // Code de l'espace formateur : seule son empreinte SHA-256 est écrite ici, le code lui-même n'apparaît
   // nulle part dans le site. Pour le changer, calculer l'empreinte du nouveau code (en MAJUSCULES)
   // avec la commande PowerShell indiquée dans README.md, puis la coller ci-dessous.
-  const EMPREINTE_CODE = "b4dca297e73f3fe26302f3d26012993490cef8f2c522fa481ed036b17db416db";
+  const EMPREINTE_CODE = "11fd52c0f08a547b2596146bb559440de7d9248252c57d31f3b7bab8d46be724";
 
   // SHA-256 en JavaScript pur (fonctionne aussi en ouvrant index.html depuis une clé USB)
   function sha256(texte) {
