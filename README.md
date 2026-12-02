@@ -55,7 +55,7 @@ Version web du logiciel WinDev **EDUCR408WIN03** : les mêmes écrans, les même
 - Adresse du site : **https://didgith2026.github.io/r408/**
 - Dépôt GitHub : https://github.com/Didgith2026/r408
 
-**Mettre à jour le site après une modification** (correction de `data.js`, nouvelle image…) : dans un terminal ouvert dans le dossier `R408WEB`, lancer ces trois commandes. Le site en ligne est à jour une à deux minutes plus tard.
+**Mettre à jour le site après une modification** (correction de `data.js`, nouvelle image…) : dans un terminal ouvert dans le dossier `R408WEB`, lancer ces trois commandes. Le site en ligne est à jour une à deux minutes plus tard. Si vous avez modifié `app.js`, `data.js` ou `style.css`, augmentez d'abord le numéro `?v=3` qui suit leur nom dans `index.html` (par exemple `?v=4`) : sans cela, les navigateurs risquent de garder l'ancienne version en mémoire.
 
     git add -A
     git commit -m "Correction des réponses"
