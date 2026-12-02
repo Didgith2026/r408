@@ -44,7 +44,18 @@ Version web du logiciel WinDev **EDUCR408WIN03** : les mêmes écrans, les même
 - **PC partagé ou clé USB** : tous les élèves sont enregistrés sur le même appareil. Le formateur ouvre l'espace formateur sur ce poste et voit tout le monde, sans import.
 - **Internet ou serveur, chaque élève sur son appareil** : les résultats restent sur l'appareil de l'élève. Chacun télécharge son bilan et l'envoie, puis le formateur importe tous les fichiers.
 
-## Publier sur GitHub Pages
+## Le site en ligne
+
+- Adresse du site : **https://didgith2026.github.io/r408/**
+- Dépôt GitHub : https://github.com/Didgith2026/r408
+
+**Mettre à jour le site après une modification** (correction de `data.js`, nouvelle image…) : dans un terminal ouvert dans le dossier `R408WEB`, lancer ces trois commandes. Le site en ligne est à jour une à deux minutes plus tard.
+
+    git add -A
+    git commit -m "Correction des réponses"
+    git push
+
+## Publier sur GitHub Pages (première fois, déjà fait)
 
 1. Créer un dépôt sur GitHub, par exemple `r408`.
 2. Envoyer le **contenu** du dossier `R408WEB` à la racine du dépôt : `index.html` doit se trouver à la racine. Le dossier `outils` peut être laissé de côté.
