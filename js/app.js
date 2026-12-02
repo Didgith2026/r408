@@ -5,9 +5,45 @@
   const IMG = (n) => "img/" + n;
   const CLE_ELEVES = "r408.eleves";     // tous les élèves connus sur cet appareil et leurs résultats
   const CLE_COURANT = "r408.eleve";     // élève actuellement identifié
-  // Code de l'espace formateur. À changer ici si besoin. Ce n'est qu'un verrou contre la curiosité :
-  // le site n'a pas de serveur, un élève averti pourrait le lire dans ce fichier.
-  const CODE_FORMATEUR = "R408";
+  // Code de l'espace formateur : seule son empreinte SHA-256 est écrite ici, le code lui-même n'apparaît
+  // nulle part dans le site. Pour le changer, calculer l'empreinte du nouveau code (en MAJUSCULES)
+  // avec la commande PowerShell indiquée dans README.md, puis la coller ci-dessous.
+  const EMPREINTE_CODE = "b4dca297e73f3fe26302f3d26012993490cef8f2c522fa481ed036b17db416db";
+
+  // SHA-256 en JavaScript pur (fonctionne aussi en ouvrant index.html depuis une clé USB)
+  function sha256(texte) {
+    const K = [], H = [];
+    const premier = (n) => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (let n = 2, i = 0; i < 64; n++) if (premier(n)) {
+      if (i < 8) H[i] = (Math.pow(n, 1 / 2) * 2 ** 32) | 0;
+      K[i++] = (Math.pow(n, 1 / 3) * 2 ** 32) | 0;
+    }
+    const o = Array.from(new TextEncoder().encode(texte));
+    const l = o.length * 8;
+    o.push(0x80);
+    while (o.length % 64 !== 56) o.push(0);
+    for (let s = 56; s >= 0; s -= 8) o.push(s >= 32 ? 0 : (l >>> s) & 255);
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let i = 0; i < o.length; i += 64) {
+      const w = [];
+      for (let t = 0; t < 64; t++) {
+        if (t < 16) w[t] = (o[i + 4 * t] << 24) | (o[i + 4 * t + 1] << 16) | (o[i + 4 * t + 2] << 8) | o[i + 4 * t + 3];
+        else {
+          const s0 = r(w[t - 15], 7) ^ r(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+          const s1 = r(w[t - 2], 17) ^ r(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+          w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+        }
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + w[t]) | 0;
+        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        [h, g, f, e, d, c, b, a] = [g, f, e, (d + t1) | 0, c, b, a, (t1 + t2) | 0];
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, k) => { H[k] = (H[k] + v) | 0; });
+    }
+    return H.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
+  }
 
   // ---------- Mise à l'échelle de la scène 1280 x 800 ----------
   const scene = $("#scene");
@@ -257,7 +293,7 @@
   $("#bt-formateur").addEventListener("click", afficheFormateur);
   $("#f-code").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    if ($("#i-code").value.trim().toUpperCase() === CODE_FORMATEUR.toUpperCase()) {
+    if (sha256($("#i-code").value.trim().toUpperCase()) === EMPREINTE_CODE) {
       formateurOuvert = true;
       sessionStorage.setItem("r408.formateur", "1");
       afficheFormateur();

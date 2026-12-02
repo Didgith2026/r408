@@ -34,7 +34,13 @@ Version web du logiciel WinDev **EDUCR408WIN03** : les mêmes écrans, les même
 - **◀ Changer d'élève** permet de passer au suivant.
 
 **Côté formateur**
-- Sur l'écran d'accueil, **🔒 Espace formateur**, puis le code **R408**. Le code se change au début de `js/app.js` (`CODE_FORMATEUR`). C'est un simple verrou : le site n'a pas de serveur, et un élève très curieux pourrait le retrouver dans le code.
+- Sur l'écran d'accueil, cliquer sur **🔒 Espace formateur**, puis taper le code d'accès (majuscules ou minuscules, peu importe). Le code n'est pas écrit dans ce fichier : le formateur le connaît. Le site ne contient que son **empreinte SHA-256**, dans `EMPREINTE_CODE` au début de `js/app.js`, et on ne peut pas retrouver le code à partir de cette empreinte.
+- **Changer le code** : calculer l'empreinte du nouveau code avec cette commande PowerShell, en remplaçant `NOUVEAU-CODE` par le code choisi :
+
+      $c = "NOUVEAU-CODE".ToUpper(); -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($c)) | % { $_.ToString('x2') })
+
+  Coller ensuite le résultat (64 caractères) à la place de l'ancienne valeur de `EMPREINTE_CODE`, puis publier le site.
+- Pour une vraie sécurité, il faudrait un serveur. Ici, le verrou empêche les élèves d'ouvrir le tableau, ce qui suffit, puisque les résultats sont de toute façon enregistrés sur l'appareil de chacun.
 - Le **tableau récapitulatif** donne une ligne par élève et une colonne par module : les 9 modules de Législation en bleu, puis ceux de Technologie. Chaque case indique le nombre d'erreurs au dernier essai : vert pour 0, jaune pour 1 ou 2, rouge à partir de 3. Le survol d'une case donne le détail.
 - **📂 Importer des bilans élèves** : sélectionnez d'un coup tous les fichiers `.csv` reçus. Ils sont fusionnés dans le tableau, et pour chaque module c'est le résultat le plus récent qui est gardé.
 - **⬇ Exporter tout (Excel)** : produit `recapitulatif_R408_date.csv` avec une ligne par élève et par module (nom, classe, module, justes, erreurs, appréciation, meilleur essai, essais, date). Le fichier s'ouvre directement dans Excel ou LibreOffice.
