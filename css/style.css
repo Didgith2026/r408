@@ -1,0 +1,153 @@
+/* Formation R408 — tout est dessiné dans une scène de 1280 x 800, mise à l'échelle par app.js */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #111; overflow: hidden;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+#cadre { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#scene { position: relative; width: 1280px; height: 800px; flex: none; transform-origin: center center;
+  background: #000; overflow: hidden; box-shadow: 0 0 40px #000; }
+
+.ecran { position: absolute; inset: 0; display: none; }
+.ecran.actif { display: block; animation: apparait .25s ease-out; }
+@keyframes apparait { from { opacity: 0; } to { opacity: 1; } }
+
+.fond { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.diapo { position: absolute; object-fit: fill; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.6); }
+
+button { font: inherit; cursor: pointer; }
+.bt-image { position: absolute; padding: 0; border: 0; background: none; transition: transform .12s; overflow: hidden; }
+.bt-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Les images de boutons WinDev sont des bandes de plusieurs états côte à côte : on n'affiche que le premier */
+img[data-etats="2"] { width: 200% !important; max-width: none; object-fit: fill !important; }
+img[data-etats="3"] { width: 300% !important; max-width: none; object-fit: fill !important; }
+img[data-etats="4"] { width: 400% !important; max-width: none; object-fit: fill !important; }
+img[data-etats="5"] { width: 500% !important; max-width: none; object-fit: fill !important; }
+.bt-image:active img[data-etats] { transform: translateX(calc(-100% / var(--n, 2))); }
+.bt-image:active img[data-etats="5"] { --n: 5; }
+.icone { width: 88px; height: 88px; flex: none; overflow: hidden; display: flex; align-items: center; }
+.icone img { width: 100%; height: auto; max-height: 100%; object-fit: contain; display: block; }
+.icone img[data-etats] { height: 88px; max-height: none; }
+/* Animation des images du menu : petit saut quand on survole la carte */
+.carte .icone { transform-origin: 50% 90%; }
+.carte:hover .icone { animation: saute .6s ease-in-out infinite; }
+@keyframes saute {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10px) scale(1.08); }
+  60% { transform: translateY(-10px) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) { .carte .icone { animation: none !important; } }
+.bt-image:hover { transform: scale(1.06); }
+.bt-image:active { transform: scale(.96); }
+.bt-image:focus-visible, .rep:focus-visible, .carte:focus-visible, .onglet:focus-visible, .bt-texte:focus-visible {
+  outline: 4px solid #ffd400; outline-offset: 3px; }
+
+.legende { position: absolute; text-align: center; color: #fff; font-weight: 700; font-size: 22px;
+  letter-spacing: 1px; text-shadow: 0 2px 4px #000; }
+
+.bt-texte { position: absolute; padding: 10px 18px; border: 2px solid rgba(255,255,255,.6); border-radius: 8px;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 18px; font-weight: 600; }
+.bt-texte:hover { background: rgba(255,255,255,.18); }
+.bt-texte.discret { font-size: 14px; padding: 8px 12px; opacity: .7; }
+
+.bt-quitter { position: absolute; right: 26px; top: 8px; padding: 4px 12px; border: 0; border-radius: 6px;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 15px; z-index: 5; }
+.bt-quitter:hover { background: #b00; }
+
+/* ---------- Menu ---------- */
+.menu-tete { position: absolute; left: 30px; top: 58px; right: 30px; display: flex; align-items: center; gap: 18px; color: #fff; }
+.menu-logo { width: 70px; height: 74px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; }
+.menu-tete h1 { margin: 0; font-size: 27px; font-weight: 700; }
+.menu-tete p { margin: 4px 0 0; font-size: 19px; color: #9fe09f; }
+
+.onglets { position: absolute; left: 30px; top: 150px; display: flex; gap: 8px; }
+.onglet { padding: 10px 28px; border: 0; border-radius: 10px 10px 0 0; background: #555; color: #ddd;
+  font-size: 19px; font-weight: 700; letter-spacing: 1px; }
+.onglet.actif { background: #f2f2f2; color: #1d7a2a; }
+
+.grille { position: absolute; left: 30px; right: 30px; top: 196px; height: 530px; padding: 18px;
+  background: #f2f2f2; border-radius: 0 10px 10px 10px; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 120px; gap: 14px; align-content: start; }
+.carte { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left;
+  border: 2px solid #ccc; border-radius: 10px; background: #fff; color: #222; transition: border-color .15s, transform .12s; }
+.carte:hover { border-color: #2e9a3a; transform: translateY(-2px); }
+.carte .titre { font-size: 17px; font-weight: 700; line-height: 1.2; }
+.carte .nbq { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: #666; }
+.carte .score { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 6px; font-size: 14px; font-weight: 700; }
+.score .v, .score .j { min-width: 30px; padding: 1px 7px; border-radius: 12px; text-align: center; }
+.score .v { background: #2e9a3a; color: #fff; }
+.score .j { background: #f3c300; color: #222; }
+.carte.fait { border-color: #2e9a3a; }
+
+/* ---------- Question ---------- */
+.rep { position: absolute; width: 70px; height: 70px; border: 0; border-radius: 10px;
+  background: linear-gradient(#a8a8a8, #7d7d7d); color: #fff; font-size: 36px; font-weight: 700;
+  box-shadow: 0 3px 6px rgba(0,0,0,.45); transition: transform .1s, opacity .2s; }
+.rep:hover:not(:disabled) { transform: scale(1.07); background: linear-gradient(#b8b8b8, #8b8b8b); }
+.rep:disabled { cursor: default; opacity: .45; }
+.marque { position: absolute; width: 70px; height: 70px; pointer-events: none; animation: pop .25s ease-out; }
+@keyframes pop { from { transform: scale(.3); } to { transform: scale(1); } }
+
+.pastille { position: absolute; width: 70px; height: 70px; }
+.compteur { position: absolute; width: 70px; height: 70px; display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 800; color: #000; pointer-events: none; }
+
+#bt-suivant { animation: clignote 1.4s ease-in-out infinite; }
+@keyframes clignote { 50% { transform: scale(1.12); } }
+
+/* ---------- Panneaux : identification, bilan, espace formateur ---------- */
+.panneau { position: absolute; display: flex; flex-direction: column; padding: 24px 30px; background: #f4f4f4;
+  border-radius: 14px; box-shadow: 0 6px 30px rgba(0,0,0,.6); color: #222; }
+.panneau h2 { margin: 0 0 6px; font-size: 30px; color: #1d7a2a; }
+.aide-txt { margin: 4px 0 12px; font-size: 17px; color: #444; }
+.panneau form { display: flex; flex-direction: column; gap: 14px; }
+.panneau label { display: flex; flex-direction: column; gap: 4px; font-size: 18px; font-weight: 600; }
+.panneau input { padding: 10px 12px; font: inherit; font-weight: 400; font-size: 22px; border: 2px solid #bbb; border-radius: 8px; }
+.panneau input:focus { outline: none; border-color: #2e9a3a; }
+.facultatif { font-weight: 400; color: #777; font-size: 15px; }
+.bt-vert { align-self: flex-start; padding: 12px 34px; border: 0; border-radius: 10px; background: #2e9a3a; color: #fff;
+  font-size: 22px; font-weight: 700; box-shadow: 0 3px 6px rgba(0,0,0,.3); }
+.bt-vert:hover { background: #24802f; }
+.bt-texte.vert { background: #2e9a3a; border-color: #2e9a3a; }
+.bt-texte.vert:hover { background: #24802f; }
+label.bt-texte { cursor: pointer; }
+.erreur { color: #c00; font-weight: 700; margin: 0; }
+#eleves-connus { margin-top: 18px; overflow-y: auto; }
+.puce { margin: 0 8px 8px 0; padding: 8px 14px; border: 2px solid #2e9a3a; border-radius: 20px; background: #fff;
+  color: #1d7a2a; font-size: 16px; font-weight: 600; }
+.puce:hover { background: #2e9a3a; color: #fff; }
+
+.defile { flex: 1; overflow: auto; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+.tableau { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tableau th { position: sticky; top: 0; z-index: 1; padding: 8px 6px; background: #1d7a2a; color: #fff; font-weight: 600; }
+.tableau td { padding: 6px; border-bottom: 1px solid #e3e3e3; text-align: center; }
+.tableau .g { text-align: left; }
+.tableau tr.vide td { color: #999; }
+.tableau tr.c0 td, .matrice td.c0, .legende-tab .c0 { background: #d7f0d4; }
+.tableau tr.c1 td, .matrice td.c1, .legende-tab .c1 { background: #ffefc2; }
+.tableau tr.c3 td, .matrice td.c3, .legende-tab .c3 { background: #ffd0cc; }
+.matrice { font-size: 13px; }
+.matrice th.code { width: 30px; padding: 6px 1px; font-size: 11px; writing-mode: vertical-rl; transform: rotate(180deg); }
+.matrice th.code.leg { background: #2a5aa8; }
+.matrice td { padding: 5px 2px; border: 1px solid #e3e3e3; font-weight: 700; }
+.matrice td.g { white-space: nowrap; font-weight: 600; padding: 5px 8px; }
+.legende-tab { margin: 0 0 10px; font-size: 14px; color: #444; }
+.legende-tab span { display: inline-block; min-width: 30px; padding: 1px 6px; border-radius: 4px; text-align: center; font-weight: 700; }
+
+/* Numéros recouvrant ceux dessinés dans les écrans (l'ordre des questions est mélangé) */
+.cache-num, .cache-page { position: absolute; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; font-family: Arial, sans-serif; font-weight: 700; }
+.cache-num { background: #fff; color: #3a3a3a; font-size: 38px;
+  text-shadow: 1px 1px 0 #999, -1px -1px 0 #ddd; }
+.cache-page { background: rgb(245, 226, 200); color: #222; font-size: 15px; white-space: nowrap; }
+
+/* ---------- Fin ---------- */
+.message { position: absolute; font-weight: 800; text-align: center; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff;
+  animation: pop .4s ease-out; }
+.message.top  { left: 600px; top: 540px; font-size: 54px; color: #1d7a2a; }
+.message.cool { left: 470px; top: 560px; font-size: 54px; color: #2e9a3a; }
+.message.bof  { left: 800px; top: 590px; font-size: 54px; color: #d08a00; }
+.message.rate { left: 420px; top: 250px; width: 560px; font-size: 46px; line-height: 1.15; color: #c00; }
+
+#tourner { display: none; position: fixed; inset: 0; z-index: 10; align-items: center; justify-content: center;
+  padding: 30px; text-align: center; background: #111; color: #fff; font-size: 22px; }
+@media (orientation: portrait) and (max-width: 700px) { #tourner { display: flex; } }

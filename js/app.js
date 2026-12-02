@@ -1,0 +1,461 @@
+/* Formation R408 — moteur du questionnaire (reprend les règles du logiciel WinDev EDUCR408) */
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const IMG = (n) => "img/" + n;
+  const CLE_ELEVES = "r408.eleves";     // tous les élèves connus sur cet appareil et leurs résultats
+  const CLE_COURANT = "r408.eleve";     // élève actuellement identifié
+  // Code de l'espace formateur. À changer ici si besoin. Ce n'est qu'un verrou contre la curiosité :
+  // le site n'a pas de serveur, un élève averti pourrait le lire dans ce fichier.
+  const CODE_FORMATEUR = "R408";
+
+  // ---------- Mise à l'échelle de la scène 1280 x 800 ----------
+  const scene = $("#scene");
+  function ajuste() {
+    const k = Math.min(innerWidth / 1280, innerHeight / 800);
+    scene.style.transform = `scale(${k})`;
+  }
+  addEventListener("resize", ajuste);
+  ajuste();
+
+  // ---------- Navigation entre écrans ----------
+  let ecranCourant = null;
+  function montre(nom) {
+    document.querySelectorAll(".ecran").forEach((e) => e.classList.toggle("actif", e.id === "ecran-" + nom));
+    ecranCourant = nom;
+  }
+
+  // ---------- Élèves et résultats, enregistrés dans le navigateur (localStorage) ----------
+  // { "dupont|lea|2bp": { nom, prenom, classe, resultats: { AA: { vert, jaune, meilleur, essais, date } } } }
+  const lit = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
+  const ecrit = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* navigation privée */ } };
+  const eleves = () => lit(CLE_ELEVES, {});
+  const sansAccent = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+  const idEleve = (nom, prenom, classe) => [nom, prenom, classe].map(sansAccent).join("|");
+  const majuscule = (s) => s.trim().toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+  const echappe = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let courant = lit(CLE_COURANT, null);
+  const eleveCourant = () => (courant && eleves()[courant]) || null;
+  const nomComplet = (e) => `${e.prenom} ${e.nom}${e.classe ? " (" + e.classe + ")" : ""}`;
+  const appreciation = (j) => (j === 0 ? "TOP !" : j === 1 ? "COOL !" : j === 2 ? "BOF !" : "À refaire");
+  const maintenant = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const dateFr = (d) => (d ? d.replace(/^(\d{4})-(\d\d)-(\d\d)/, "$3/$2/$1") : "");
+
+  function enregistre(code, vert, jaune) {
+    const tous = eleves();
+    const e = tous[courant];
+    if (!e) return;
+    const r = e.resultats[code] || { essais: 0, meilleur: jaune };
+    r.essais++;
+    r.vert = vert;
+    r.jaune = jaune;
+    r.meilleur = Math.min(r.meilleur ?? jaune, jaune);
+    r.date = maintenant();
+    e.resultats[code] = r;
+    ecrit(CLE_ELEVES, tous);
+  }
+
+  // ---------- Identification ----------
+  function afficheIdent() {
+    $("#f-ident").reset();
+    const tous = eleves();
+    const ids = Object.keys(tous).sort((a, b) => (tous[b].vu || "").localeCompare(tous[a].vu || "")).slice(0, 12);
+    $("#eleves-connus").innerHTML = ids.length
+      ? "<p class='aide-txt'>Déjà venu sur cet appareil ? Clique sur ton nom :</p>" +
+        ids.map((id) => `<button class="puce" data-id="${echappe(id)}">${echappe(nomComplet(tous[id]))}</button>`).join("")
+      : "";
+    $("#eleves-connus").querySelectorAll(".puce").forEach((b) => b.addEventListener("click", () => connecte(b.dataset.id)));
+    montre("ident");
+    setTimeout(() => $("#i-nom").focus(), 50);
+  }
+  function connecte(id) {
+    const tous = eleves();
+    tous[id].vu = maintenant();
+    ecrit(CLE_ELEVES, tous);
+    courant = id;
+    ecrit(CLE_COURANT, id);
+    afficheMenu();
+  }
+  $("#f-ident").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const nom = $("#i-nom").value.trim().toUpperCase(), prenom = majuscule($("#i-prenom").value);
+    const classe = $("#i-classe").value.trim().toUpperCase();
+    if (!nom || !prenom) return;
+    const id = idEleve(nom, prenom, classe);
+    const tous = eleves();
+    if (!tous[id]) tous[id] = { nom, prenom, classe, resultats: {} };
+    ecrit(CLE_ELEVES, tous);
+    connecte(id);
+  });
+  $("#bt-ident-retour").addEventListener("click", () => montre("accueil"));
+
+  // ---------- Menu ----------
+  let groupe = "leg";
+  function afficheMenu() {
+    const e = eleveCourant();
+    if (!e) return afficheIdent();
+    $("#menu-eleve").textContent = `Élève : ${nomComplet(e)} — faites votre choix`;
+    document.querySelectorAll(".onglet").forEach((o) => o.classList.toggle("actif", o.dataset.groupe === groupe));
+    const r = e.resultats;
+    const grille = $("#grille");
+    grille.innerHTML = "";
+    MODULES.filter((m) => m.groupe === groupe).forEach((m) => {
+      const b = document.createElement("button");
+      b.className = "carte" + (r[m.code] ? " fait" : "");
+      const etats = m.etats > 1 ? ` data-etats="${m.etats}"` : "";
+      b.innerHTML = `<span class="icone"><img src="${IMG(m.icone)}"${etats} alt=""></span><span class="titre">${m.titre}
+        <span class="nbq">${m.questions.length} questions</span></span>`;
+      if (r[m.code]) {
+        b.insertAdjacentHTML("beforeend",
+          `<span class="score" title="Dernier essai le ${dateFr(r[m.code].date)}"><span class="v">${r[m.code].vert}</span><span class="j">${r[m.code].jaune}</span></span>`);
+      }
+      b.addEventListener("click", () => ouvreModule(m));
+      grille.appendChild(b);
+    });
+    montre("menu");
+  }
+  document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => { groupe = o.dataset.groupe; afficheMenu(); }));
+  // ENTRER mène toujours à l'identification : sur un poste partagé, chaque élève se signale
+  $("#bt-entrer").addEventListener("click", afficheIdent);
+  $("#bt-menu-retour").addEventListener("click", () => { courant = null; ecrit(CLE_COURANT, null); afficheIdent(); });
+
+  // ---------- Export / import CSV (ouvrable dans Excel) ----------
+  const COLONNES = ["Nom", "Prénom", "Classe", "Onglet", "Code", "Module", "Questions", "Justes", "Erreurs",
+    "Appréciation", "Meilleur essai (erreurs)", "Essais", "Date"];
+  function lignesEleve(e) {
+    return MODULES.filter((m) => e.resultats[m.code]).map((m) => {
+      const r = e.resultats[m.code];
+      return [e.nom, e.prenom, e.classe, m.groupe === "leg" ? "Législation" : "Technologie", m.code, m.titre,
+        m.questions.length, r.vert, r.jaune, appreciation(r.jaune), r.meilleur, r.essais, r.date];
+    });
+  }
+  function telecharge(nomFichier, lignes) {
+    const cell = (v) => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const texte = "﻿" + [COLONNES, ...lignes].map((l) => l.map(cell).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([texte], { type: "text/csv;charset=utf-8" }));
+    a.download = nomFichier.replace(/[^\w.-]+/g, "_");
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function lisCSV(texte) {
+    texte = texte.replace(/^﻿/, "");
+    const sep = (texte.split(/\r?\n/)[0].match(/;/g) || []).length >= (texte.split(/\r?\n/)[0].match(/,/g) || []).length ? ";" : ",";
+    const lignes = [];
+    let ligne = [], champ = "", guill = false;
+    for (let i = 0; i < texte.length; i++) {
+      const c = texte[i];
+      if (guill) {
+        if (c === '"' && texte[i + 1] === '"') { champ += '"'; i++; } else if (c === '"') guill = false; else champ += c;
+      } else if (c === '"') guill = true;
+      else if (c === sep) { ligne.push(champ); champ = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && texte[i + 1] === "\n") i++;
+        ligne.push(champ); lignes.push(ligne); ligne = []; champ = "";
+      } else champ += c;
+    }
+    if (champ || ligne.length) { ligne.push(champ); lignes.push(ligne); }
+    return lignes.filter((l) => l.some((c) => c.trim()));
+  }
+  // Fusionne des lignes de bilan dans les élèves de ce poste (le résultat le plus récent l'emporte)
+  function importe(lignes) {
+    const tete = lignes.shift().map((h) => sansAccent(h));
+    const col = (nom) => tete.indexOf(sansAccent(nom));
+    const c = Object.fromEntries(COLONNES.map((n) => [n, col(n)]));
+    if (c.Nom < 0 || c.Code < 0 || c.Erreurs < 0) throw new Error("ce fichier n'est pas un bilan R408");
+    const tous = eleves();
+    let n = 0;
+    for (const l of lignes) {
+      const nom = (l[c.Nom] || "").trim().toUpperCase(), prenom = majuscule(l[c["Prénom"]] || "");
+      const classe = (l[c.Classe] || "").trim().toUpperCase(), code = (l[c.Code] || "").trim();
+      if (!nom || !MODULES.some((m) => m.code === code)) continue;
+      const id = idEleve(nom, prenom, classe);
+      const e = tous[id] || (tous[id] = { nom, prenom, classe, resultats: {} });
+      const r = { vert: +l[c.Justes] || 0, jaune: +l[c.Erreurs] || 0, meilleur: +l[c["Meilleur essai (erreurs)"]],
+        essais: +l[c.Essais] || 1, date: (l[c.Date] || "").trim() };
+      if (Number.isNaN(r.meilleur) || c["Meilleur essai (erreurs)"] < 0) r.meilleur = r.jaune;
+      const ancien = e.resultats[code];
+      if (!ancien || (r.date || "") >= (ancien.date || "")) { e.resultats[code] = r; n++; }
+    }
+    ecrit(CLE_ELEVES, tous);
+    return n;
+  }
+
+  // ---------- Bilan de l'élève ----------
+  function afficheBilan() {
+    const e = eleveCourant();
+    if (!e) return afficheIdent();
+    $("#bilan-titre").textContent = "Bilan de " + nomComplet(e);
+    const faits = MODULES.filter((m) => e.resultats[m.code]);
+    const justes = faits.reduce((s, m) => s + e.resultats[m.code].vert, 0);
+    const erreurs = faits.reduce((s, m) => s + e.resultats[m.code].jaune, 0);
+    const top = faits.filter((m) => e.resultats[m.code].jaune === 0).length;
+    $("#bilan-resume").textContent = `${faits.length} module(s) sur ${MODULES.length} réalisé(s) — ` +
+      `${justes} réponse(s) juste(s), ${erreurs} erreur(s) au dernier essai — ${top} module(s) sans faute.`;
+    let h = "<thead><tr><th>Onglet</th><th class='g'>Module</th><th>Questions</th><th>Justes</th><th>Erreurs</th>" +
+      "<th>Appréciation</th><th>Meilleur essai</th><th>Essais</th><th>Date</th></tr></thead><tbody>";
+    // modules terminés d'abord, puis Législation avant Technologie (ordre du menu)
+    const tri = [...MODULES].sort((a, b) => (!e.resultats[a.code] - !e.resultats[b.code]) ||
+      ((a.groupe === "tech") - (b.groupe === "tech")));
+    for (const m of tri) {
+      const r = e.resultats[m.code];
+      h += `<tr class="${r ? classeErreurs(r.jaune) : "vide"}"><td>${m.groupe === "leg" ? "Législation" : "Technologie"}</td>` +
+        `<td class="g">${echappe(m.titre)}</td><td>${m.questions.length}</td>` +
+        (r ? `<td>${r.vert}</td><td>${r.jaune}</td><td>${appreciation(r.jaune)}</td><td>${r.meilleur} erreur(s)</td>` +
+          `<td>${r.essais}</td><td>${dateFr(r.date)}</td>` : "<td colspan='6'>pas encore fait</td>") + "</tr>";
+    }
+    $("#bilan-table").innerHTML = h + "</tbody>";
+    montre("bilan");
+  }
+  const classeErreurs = (j) => (j === 0 ? "c0" : j <= 2 ? "c1" : "c3");
+  $("#bt-mon-bilan").addEventListener("click", afficheBilan);
+  $("#bt-bilan-retour").addEventListener("click", afficheMenu);
+  $("#bt-bilan-export").addEventListener("click", () => {
+    const e = eleveCourant();
+    if (!e) return;
+    if (!Object.keys(e.resultats).length) return alert("Tu n'as encore terminé aucun module.");
+    telecharge(`bilan_R408_${e.nom}_${e.prenom}_${maintenant().slice(0, 10)}.csv`, lignesEleve(e));
+  });
+
+  // ---------- Espace formateur ----------
+  let formateurOuvert = sessionStorage.getItem("r408.formateur") === "1";
+  function afficheFormateur() {
+    $("#form-code").style.display = formateurOuvert ? "none" : "";
+    $("#form-tableau").style.display = formateurOuvert ? "" : "none";
+    document.querySelectorAll("#form-boutons > :not(#bt-form-retour)").forEach((b) => { b.style.display = formateurOuvert ? "" : "none"; });
+    if (!formateurOuvert) {
+      $("#f-code").reset();
+      $("#code-erreur").textContent = "";
+      montre("formateur");
+      setTimeout(() => $("#i-code").focus(), 50);
+      return;
+    }
+    const tous = eleves();
+    const ids = Object.keys(tous).sort((a, b) =>
+      (tous[a].classe + tous[a].nom + tous[a].prenom).localeCompare(tous[b].classe + tous[b].nom + tous[b].prenom, "fr"));
+    const avecRes = ids.filter((id) => Object.keys(tous[id].resultats).length);
+    $("#form-resume").textContent = `${ids.length} élève(s) enregistré(s) sur cet appareil, dont ${avecRes.length} avec au moins un module terminé.`;
+    const cols = [...MODULES].sort((a, b) => (a.groupe === "tech") - (b.groupe === "tech"));
+    let h = "<thead><tr><th class='g'>Élève</th><th>Classe</th><th>Faits</th>" +
+      cols.map((m) => `<th class="code ${m.groupe}" title="${echappe(m.titre)} (${m.groupe === "leg" ? "Législation" : "Technologie"})">${m.code}</th>`).join("") +
+      "</tr></thead><tbody>";
+    if (!ids.length) h += `<tr><td colspan="${MODULES.length + 3}" class="vide">Aucun élève pour l'instant. Importez les bilans envoyés par les élèves.</td></tr>`;
+    for (const id of ids) {
+      const e = tous[id];
+      const n = MODULES.filter((m) => e.resultats[m.code]).length;
+      h += `<tr><td class="g">${echappe(e.nom)} ${echappe(e.prenom)}</td><td>${echappe(e.classe)}</td><td>${n}/${MODULES.length}</td>` +
+        cols.map((m) => {
+          const r = e.resultats[m.code];
+          return r ? `<td class="${classeErreurs(r.jaune)}" title="${echappe(m.titre)}&#10;Dernier essai : ${r.vert} juste(s), ${r.jaune} erreur(s) — ${appreciation(r.jaune)}&#10;Meilleur : ${r.meilleur} erreur(s) — ${r.essais} essai(s)&#10;${dateFr(r.date)}">${r.jaune}</td>` : "<td></td>";
+        }).join("") + "</tr>";
+    }
+    $("#form-table").innerHTML = h + "</tbody>";
+    montre("formateur");
+  }
+  $("#bt-formateur").addEventListener("click", afficheFormateur);
+  $("#f-code").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if ($("#i-code").value.trim().toUpperCase() === CODE_FORMATEUR.toUpperCase()) {
+      formateurOuvert = true;
+      sessionStorage.setItem("r408.formateur", "1");
+      afficheFormateur();
+    } else $("#code-erreur").textContent = "Code incorrect.";
+  });
+  $("#bt-form-retour").addEventListener("click", () => {
+    formateurOuvert = false;
+    sessionStorage.removeItem("r408.formateur");
+    montre("accueil");
+  });
+  $("#i-import").addEventListener("change", async (ev) => {
+    let total = 0;
+    const erreurs = [];
+    for (const f of ev.target.files) {
+      try { total += importe(lisCSV(await f.text())); } catch (err) { erreurs.push(`${f.name} : ${err.message}`); }
+    }
+    ev.target.value = "";
+    afficheFormateur();
+    alert(`${total} résultat(s) importé(s).` + (erreurs.length ? "\n\nFichiers ignorés :\n" + erreurs.join("\n") : ""));
+  });
+  $("#bt-form-export").addEventListener("click", () => {
+    const tous = eleves();
+    const lignes = Object.values(tous).flatMap(lignesEleve);
+    if (!lignes.length) return alert("Aucun résultat à exporter.");
+    telecharge(`recapitulatif_R408_${maintenant().slice(0, 10)}.csv`, lignes);
+  });
+  $("#bt-form-effacer").addEventListener("click", () => {
+    if (confirm("Effacer TOUS les élèves et leurs résultats enregistrés sur cet appareil ?\nCette action est définitive. Pensez à exporter avant.")) {
+      ecrit(CLE_ELEVES, {});
+      courant = null;
+      ecrit(CLE_COURANT, null);
+      afficheFormateur();
+    }
+  });
+  document.querySelectorAll(".bt-quitter").forEach((b) => b.addEventListener("click", () => {
+    if (ecranCourant !== "question" || confirm("Quitter ce module ? Votre progression sera perdue.")) afficheMenu();
+  }));
+
+  // ---------- Module ----------
+  let mod = null, nq = 0, vert = 0, jaune = 0, erreursQ = 0, termine = false;
+  let ordre = [];                              // ordre de passage des questions (tiré au hasard)
+  const Q = (n) => mod.questions[ordre[n]];    // n-ième question dans l'ordre de l'élève
+
+  // Mélange de Fisher-Yates : chaque élève (et chaque nouvel essai) a un ordre différent
+  function melange(n) {
+    const t = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [t[i], t[j]] = [t[j], t[i]];
+    }
+    return t;
+  }
+
+  function ouvreModule(m) {
+    mod = m;
+    ordre = melange(m.questions.length);
+    $("#intro-img").src = IMG(m.intro);
+    precharge(Q(0));
+    montre("intro");
+  }
+  $("#bt-go").addEventListener("click", () => { nq = 0; vert = 0; jaune = 0; afficheQuestion(); });
+
+  function precharge(q) {
+    if (!q) return;
+    new Image().src = IMG(q.i);
+    if (q.a) new Image().src = IMG(q.a);
+  }
+
+  function afficheQuestion() {
+    const q = Q(nq);
+    const [x, y, w, h] = q.ip || [20, 50, 1220, 680];
+    const img = $("#q-img");
+    Object.assign(img.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    img.src = IMG(q.i);
+    img.alt = `Question ${nq + 1} sur ${mod.questions.length}`;
+
+    // Les écrans portent leur numéro d'origine (porte-documents à gauche, « 6 / 17 » en bas à droite) :
+    // on les recouvre avec le rang réel de la question dans l'ordre mélangé.
+    const px = (ix, iy) => [x + (ix * w) / 1200, y + (iy * h) / 648];
+    const [c1x, c1y] = px(78, 150), [c2x, c2y] = px(138, 196);
+    Object.assign($("#q-num").style, { left: c1x + "px", top: c1y + "px", width: c2x - c1x + "px", height: c2y - c1y + "px" });
+    $("#q-num").textContent = nq + 1;
+    const [p1x, p1y] = px(1025, 603), [p2x, p2y] = px(1083, 622);
+    Object.assign($("#q-page").style, { left: p1x + "px", top: p1y + "px", width: p2x - p1x + "px", height: p2y - p1y + "px" });
+    $("#q-page").textContent = `${nq + 1} / ${mod.questions.length}`;
+
+    const zone = $("#q-reponses");
+    zone.innerHTML = "";
+    q.b.forEach(([bx, by], k) => {
+      const b = document.createElement("button");
+      b.className = "rep";
+      b.textContent = "ABCDEF"[k];
+      b.style.left = bx + "px";
+      b.style.top = by + "px";
+      b.setAttribute("aria-label", "Réponse " + "ABCDEF"[k]);
+      b.addEventListener("click", () => repond(k));
+      zone.appendChild(b);
+    });
+    erreursQ = 0;
+    termine = false;
+    $("#bt-aide").style.display = q.a ? "" : "none";
+    $("#bt-suivant").style.display = "none";
+    majCompteurs();
+    precharge(Q(nq + 1));
+    montre("question");
+  }
+
+  function marque(k, juste) {
+    const [bx, by] = Q(nq).b[k];
+    const m = document.createElement("img");
+    m.className = "marque";
+    m.src = IMG(juste ? UI["FLS18820a.png"] : UI["FLS18820e.png"]);
+    m.alt = juste ? "Bonne réponse" : "Mauvaise réponse";
+    m.style.left = bx + 85 + "px";
+    m.style.top = by + "px";
+    $("#q-reponses").appendChild(m);
+  }
+
+  // Règle d'origine : une erreur = un point jaune et le bouton se grise ;
+  // la bonne réponse = un point vert. Quand il ne reste plus que la bonne réponse, elle est montrée.
+  function repond(k) {
+    if (termine) return;
+    const q = Q(nq);
+    const boutons = $("#q-reponses").querySelectorAll(".rep");
+    if (k === q.ok) {
+      vert++;
+      marque(k, true);
+      finQuestion(boutons);
+    } else {
+      if (boutons[k].disabled) return;
+      jaune++;
+      erreursQ++;
+      boutons[k].disabled = true;
+      marque(k, false);
+      if (erreursQ >= q.b.length - 1) {
+        marque(q.ok, true);
+        finQuestion(boutons);
+      }
+    }
+    majCompteurs();
+  }
+
+  function finQuestion(boutons) {
+    termine = true;
+    boutons.forEach((b) => { b.disabled = true; });
+    $("#bt-aide").style.display = "none";
+    const s = $("#bt-suivant");
+    s.style.display = "";
+    s.focus({ preventScroll: true });
+  }
+
+  function majCompteurs() {
+    $("#q-vert").textContent = vert;
+    $("#q-jaune").textContent = jaune;
+  }
+
+  $("#bt-suivant").addEventListener("click", () => {
+    nq++;
+    if (nq < mod.questions.length) afficheQuestion();
+    else afficheFin();
+  });
+
+  $("#bt-aide").addEventListener("click", () => {
+    $("#aide-img").src = IMG(Q(nq).a);
+    montre("aide");
+  });
+  $("#bt-aide-retour").addEventListener("click", () => montre("question"));
+
+  // ---------- Fin du module ----------
+  function afficheFin() {
+    $("#fin-img").src = IMG(mod.fin);
+    $("#fin-vert").textContent = vert;
+    $("#fin-jaune").textContent = jaune;
+    const msg = $("#fin-message");
+    const [cls, txt] = jaune === 0 ? ["top", "TOP !"] : jaune === 1 ? ["cool", "COOL !"]
+      : jaune === 2 ? ["bof", "BOF !"] : ["rate", "DOMMAGE !<br>IL FAUT RECOMMENCER"];
+    msg.className = "message " + cls;
+    msg.innerHTML = txt;
+    enregistre(mod.code, vert, jaune);
+    montre("fin");
+  }
+  $("#bt-fin").addEventListener("click", afficheMenu);
+  $("#bt-recommencer").addEventListener("click", () => ouvreModule(mod));
+
+  // ---------- Clavier : A/B/C pour répondre, Entrée pour continuer, Échap pour revenir ----------
+  addEventListener("keydown", (e) => {
+    // Entrée sur un bouton qui a le focus : le navigateur s'en charge déjà
+    if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;   // saisie du nom ou du code
+    if (ecranCourant === "question") {
+      const k = "abcdef".indexOf(e.key.toLowerCase());
+      if (k >= 0 && k < Q(nq).b.length) repond(k);
+      else if (e.key === "Enter" && termine) $("#bt-suivant").click();
+    } else if (ecranCourant === "aide" && (e.key === "Escape" || e.key === "Enter")) montre("question");
+    else if (ecranCourant === "intro" && e.key === "Enter") $("#bt-go").click();
+    else if (ecranCourant === "accueil" && e.key === "Enter") afficheIdent();
+  });
+
+  try { localStorage.removeItem("r408.resultats"); } catch { /* ancienne version, sans nom d'élève */ }
+  montre("accueil");
+})();
