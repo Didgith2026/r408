@@ -34,7 +34,7 @@ Les élèves doivent taper un code pour entrer dans la formation (écran « Code
 1. Accueil → **🔒 Espace formateur** → code formateur → bouton **🔑 Codes d'accès**.
 2. Remplir **Classe ou groupe** (facultatif, sert aussi de classe pré-remplie à l'élève), éventuellement **Code** (sinon un code du type `HJCA-S558` est tiré au hasard) et **Valable jusqu'au** (facultatif), puis **＋ Créer le code**. On peut créer un code par classe ou par session.
 3. Le code apparaît en clair dans le tableau (bouton **Copier**), avec l'état **À publier**. Donnez-le à vos élèves.
-4. **⬇ Télécharger acces.js**, puis remplacer le fichier `js/acces.js` du dossier `R408WEB` par celui téléchargé et publier (`git add -A`, `git commit`, `git push`, voir plus bas). Le code est actif en ligne une à dix minutes plus tard : l'état passe à **En ligne**.
+4. **⬇ Télécharger acces.js**, puis remplacer le fichier `js/acces.js` du dossier `R408WEB` par celui téléchargé et publier (`git add -A`, `git commit`, `git push`, voir plus bas). Le fichier `acces.js` est rechargé à chaque visite : le code est actif en ligne dès que GitHub a publié (une à deux minutes) : l'état passe à **En ligne**.
 5. **Retirer** un code (puis refaire l'étape 4) le rend inutilisable : même un élève qui l'avait déjà saisi doit en retaper un autre. Un code dont la date est dépassée est refusé automatiquement (« expiré »).
 
 **Côté élève** : il tape le code une seule fois par appareil (la saisie accepte minuscules, majuscules et tiret). Il n'a plus à le retaper tant que le code reste en ligne et valable. Après 5 codes faux, la saisie est bloquée 15 secondes.
