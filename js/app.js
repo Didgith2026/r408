@@ -386,7 +386,7 @@
       : "Aucun code en ligne : pour l'instant, tout le monde peut entrer. Créez un code, puis publiez-le.";
     const nb = d.ajouts.length + d.retraits.length;
     $("#codes-publier").style.display = nb ? "" : "none";
-    $("#codes-publier-txt").textContent = `${nb} modification(s) pas encore en ligne. Téléchargez acces.js, remplacez-le dans le dossier js du site, puis publiez (voir le README).`;
+    $("#codes-publier-txt").textContent = `${nb} modification(s) pas encore en ligne. Cliquez sur « Copier le contenu », puis double-cliquez sur « Publier les codes.bat » (dossier R408WEB).`;
     const bt = (act, h, txt) => `<button class="mini" data-act="${act}" data-h="${h}">${txt}</button>`;
     let h = "<thead><tr><th class='g'>Classe ou groupe</th><th>Code à donner aux élèves</th><th>Valable jusqu'au</th><th>État</th><th></th></tr></thead><tbody>";
     if (!l.length) h += "<tr><td colspan='5' class='vide'>Aucun code pour l'instant.</td></tr>";
