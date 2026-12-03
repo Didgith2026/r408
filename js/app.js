@@ -394,7 +394,7 @@
       const etat = { ligne: "En ligne", ajout: "À publier", retrait: "À retirer" }[c.etat] + (c.etat !== "ajout" && expire(c) ? " · expiré" : "");
       const code = c.code ? `<span class="code-clair">${echappe(c.code)}</span>` : "<span class='vide' title='Ce code a été créé sur un autre appareil : seule son empreinte est connue ici.'>inconnu sur ce poste</span>";
       h += `<tr class="etat-${c.etat}"><td class="g">${echappe(c.groupe) || "—"}</td><td>${code}</td><td>${c.fin ? dateFr(c.fin) : "sans limite"}</td>` +
-        `<td>${etat}</td><td class="actions">${c.code ? bt("copier", c.h, "Copier") : ""}` +
+        `<td>${etat}</td><td class="actions">${c.code ? bt("copier", c.h, "Copier") : bt("memo", c.h, "Saisir le code")}` +
         (c.etat === "ligne" ? bt("retirer", c.h, "Retirer") : c.etat === "retrait" ? bt("annuler", c.h, "Annuler le retrait") : bt("supprimer", c.h, "Supprimer")) + "</td></tr>";
     }
     $("#codes-table").innerHTML = h + "</tbody>";
@@ -404,6 +404,14 @@
     const b = ev.target.closest("button[data-act]");
     if (!b) return;
     const { d, l } = lignesCodes(), h = b.dataset.h, c = l.find((x) => x.h === h);
+    if (b.dataset.act === "memo") {      // retrouver un code créé ailleurs : on le tape, on vérifie son empreinte
+      const saisie = prompt("Tapez ici le code d'accès de cette ligne pour le mémoriser sur ce poste :");
+      if (!saisie) return;
+      if (empreinteCode(saisie) !== h) return alert("Ce n'est pas le code de cette ligne.");
+      d.memo[h] = saisie.trim().toUpperCase();
+      ecrit(CLE_CODES, d);
+      return afficheCodes();
+    }
     if (b.dataset.act === "copier") {
       if (navigator.clipboard) navigator.clipboard.writeText(c.code).then(() => { b.textContent = "Copié ✓"; }, () => prompt("Copiez le code :", c.code));
       else prompt("Copiez le code :", c.code);

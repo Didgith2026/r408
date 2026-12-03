@@ -41,7 +41,7 @@ Les élèves doivent taper un code pour entrer dans la formation (écran « Code
 
 À savoir :
 - **Aucun code en ligne = accès libre** (c'est l'état de départ, `js/acces.js` est vide). Le contrôle s'active dès qu'un premier code est publié.
-- Le site ne contient que les **empreintes SHA-256** des codes, jamais les codes. Les codes en clair ne sont connus que du navigateur du formateur (sur le poste où il les a créés). Sur un autre poste, un code créé ailleurs apparaît comme « inconnu sur ce poste » : il fonctionne toujours, mais il faut le retrouver ou en créer un nouveau.
+- Le site ne contient que les **empreintes SHA-256** des codes, jamais les codes. Les codes en clair ne sont connus que du navigateur du formateur (sur le poste où il les a créés). Sur un autre poste, un code créé ailleurs apparaît comme « inconnu sur ce poste » : il fonctionne toujours, et le bouton **Saisir le code** permet de le retaper pour qu'il s'affiche (le site vérifie qu'il correspond bien à la ligne).
 - Comme pour le code formateur, c'est un **verrou, pas une sécurité forte** : le site est statique, et les images restent accessibles à qui connaît leur adresse. Il empêche l'élève ou le passant d'entrer dans la formation sans le code.
 
 ## Élèves, bilans et récapitulatif du formateur
