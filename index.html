@@ -6,7 +6,7 @@
 <title>R408 – Formation à la prévention des risques liés au travail en hauteur</title>
 <meta name="description" content="QCM de formation R408 : échafaudages, travail en hauteur, législation.">
 <link rel="icon" href="img/logoeducR408.png">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="cadre">
@@ -20,6 +20,21 @@
    </button>
    <div class="legende" style="left:1096px;top:766px;width:140px">ENTRER</div>
    <button id="bt-formateur" class="bt-texte discret" style="left:30px;top:745px">🔒 Espace formateur</button>
+  </section>
+
+  <!-- CODE D'ACCÈS DONNÉ PAR LE FORMATEUR -->
+  <section id="ecran-acces" class="ecran">
+   <img class="fond" src="img/Demarrage1.jpg" alt="">
+   <div class="panneau" style="left:340px;top:200px;width:600px;height:340px">
+    <h2>Code d'accès</h2>
+    <p class="aide-txt">Tape le code que ton formateur t'a donné pour accéder à la formation.</p>
+    <form id="f-acces" autocomplete="off">
+     <label>Code <input id="i-acces" class="saisie-code" maxlength="30" autocapitalize="characters" spellcheck="false"></label>
+     <button type="submit" class="bt-vert">Valider</button>
+     <p id="acces-erreur" class="erreur"></p>
+    </form>
+   </div>
+   <button id="bt-acces-retour" class="bt-texte" style="left:30px;top:740px">◀ Accueil</button>
   </section>
 
   <!-- IDENTIFICATION DE L'ÉLÈVE -->
@@ -69,12 +84,30 @@
      — le chiffre est le nombre d'erreurs au dernier essai ; survoler une case pour le détail.</p>
     <div class="defile"><table id="form-table" class="tableau matrice"></table></div>
    </div>
+   <div id="form-codes" class="panneau" style="left:20px;top:20px;width:1240px;height:700px">
+    <h2>Codes d'accès des élèves</h2>
+    <p id="codes-resume" class="aide-txt"></p>
+    <form id="f-codes" class="ligne-form" autocomplete="off">
+     <label>Classe ou groupe <input id="c-groupe" maxlength="20" placeholder="ex. 2BP"></label>
+     <label>Code <span class="facultatif">(vide = tiré au hasard)</span> <input id="c-code" maxlength="30" placeholder="ex. HAUTEUR26"></label>
+     <label>Valable jusqu'au <span class="facultatif">(facultatif)</span> <input id="c-fin" type="date"></label>
+     <button type="submit" class="bt-vert">＋ Créer le code</button>
+    </form>
+    <p id="codes-erreur" class="erreur"></p>
+    <div id="codes-publier" class="avertissement">
+     <span id="codes-publier-txt"></span>
+     <button id="bt-codes-telecharger" class="bt-vert">⬇ Télécharger acces.js</button>
+    </div>
+    <div class="defile"><table id="codes-table" class="tableau"></table></div>
+   </div>
    <div id="form-boutons">
     <button id="bt-form-retour" class="bt-texte" style="left:20px;top:740px">◀ Accueil</button>
-    <label class="bt-texte" style="left:250px;top:740px">📂 Importer des bilans élèves (.csv)
+    <button id="bt-form-codes" class="bt-texte v-recap" style="left:150px;top:740px">🔑 Codes d'accès</button>
+    <label class="bt-texte v-recap" style="left:370px;top:740px">📂 Importer des bilans (.csv)
      <input id="i-import" type="file" accept=".csv,text/csv" multiple hidden></label>
-    <button id="bt-form-export" class="bt-texte vert" style="left:640px;top:740px">⬇ Exporter tout (Excel)</button>
-    <button id="bt-form-effacer" class="bt-texte discret" style="left:1000px;top:745px">Effacer les données du poste</button>
+    <button id="bt-form-export" class="bt-texte vert v-recap" style="left:710px;top:740px">⬇ Exporter tout (Excel)</button>
+    <button id="bt-form-effacer" class="bt-texte discret v-recap" style="left:1010px;top:745px">Effacer les données du poste</button>
+    <button id="bt-form-recap" class="bt-texte v-codes" style="left:150px;top:740px">📊 Récapitulatif des élèves</button>
    </div>
   </section>
 
@@ -154,7 +187,8 @@
  </div>
 </div>
 <div id="tourner">Tournez votre appareil à l'horizontale ↻</div>
-<script src="js/data.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/data.js?v=5"></script>
+<script src="js/acces.js?v=1"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

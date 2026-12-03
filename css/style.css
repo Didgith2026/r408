@@ -151,3 +151,20 @@ label.bt-texte { cursor: pointer; }
 #tourner { display: none; position: fixed; inset: 0; z-index: 10; align-items: center; justify-content: center;
   padding: 30px; text-align: center; background: #111; color: #fff; font-size: 22px; }
 @media (orientation: portrait) and (max-width: 700px) { #tourner { display: flex; } }
+
+/* ---------- Codes d'accès (élèves et formateur) ---------- */
+.saisie-code { text-transform: uppercase; letter-spacing: 3px; text-align: center; font-size: 30px !important; }
+.ligne-form { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: 16px !important; }
+.ligne-form label { font-size: 15px; }
+.ligne-form input { font-size: 18px; width: 230px; }
+.ligne-form .bt-vert { font-size: 18px; padding: 10px 22px; }
+.avertissement { display: flex; align-items: center; gap: 16px; margin: 0 0 10px; padding: 10px 14px;
+  border: 2px solid #e0a800; border-radius: 8px; background: #fff3cd; font-size: 15px; font-weight: 600; }
+.avertissement .bt-vert { flex: none; margin-left: auto; font-size: 16px; padding: 8px 18px; }
+.tableau .code-clair { font-family: Consolas, "Courier New", monospace; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
+.tableau td.actions { white-space: nowrap; }
+.mini { margin: 0 3px; padding: 4px 10px; border: 1px solid #888; border-radius: 6px; background: #fff; font-size: 14px; }
+.mini:hover { background: #e9e9e9; }
+.tableau tr.etat-ajout td { background: #e8f3ff; }
+.tableau tr.etat-retrait td { background: #f3e3e3; color: #888; text-decoration: line-through; }
+.tableau tr.etat-retrait td.actions { text-decoration: none; }

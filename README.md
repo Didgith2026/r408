@@ -9,6 +9,7 @@ Version web du logiciel WinDev **EDUCR408WIN03** : les mêmes écrans, les même
 | `index.html` | la page unique : accueil, menu, introduction du module, question, aide, fin |
 | `css/style.css` | la mise en forme (scène de 1280 × 800 mise à l'échelle de l'écran) |
 | `js/app.js` | le moteur du questionnaire |
+| `js/acces.js` | les codes d'accès des élèves (empreintes), produit par l'espace formateur |
 | `js/data.js` | **les données** : 28 modules, 376 questions (image, aide, position des boutons, bonne réponse) |
 | `img/` | les 731 images utilisées (écrans PowerPoint, aides, boutons), 57 Mo |
 | `outils/` | les scripts qui ont produit `data.js` (voir plus bas) |
@@ -24,6 +25,24 @@ Version web du logiciel WinDev **EDUCR408WIN03** : les mêmes écrans, les même
 - Fin du module : **TOP !** pour 0 erreur, **COOL !** pour 1, **BOF !** pour 2, au-delà **DOMMAGE ! IL FAUT RECOMMENCER**.
 - Le dernier score de chaque module est gardé **au nom de l'élève** dans le navigateur de l'appareil (`localStorage`). Rien n'est envoyé sur Internet.
 - Au clavier : **A**, **B** ou **C** pour répondre, **Entrée** pour continuer, **Échap** pour fermer l'aide.
+
+## Code d'accès à la formation (créé et donné par le formateur)
+
+Les élèves doivent taper un code pour entrer dans la formation (écran « Code d'accès », juste après **ENTRER**). Le formateur crée et gère ces codes lui-même.
+
+**Côté formateur**
+1. Accueil → **🔒 Espace formateur** → code formateur → bouton **🔑 Codes d'accès**.
+2. Remplir **Classe ou groupe** (facultatif, sert aussi de classe pré-remplie à l'élève), éventuellement **Code** (sinon un code du type `HJCA-S558` est tiré au hasard) et **Valable jusqu'au** (facultatif), puis **＋ Créer le code**. On peut créer un code par classe ou par session.
+3. Le code apparaît en clair dans le tableau (bouton **Copier**), avec l'état **À publier**. Donnez-le à vos élèves.
+4. **⬇ Télécharger acces.js**, puis remplacer le fichier `js/acces.js` du dossier `R408WEB` par celui téléchargé et publier (`git add -A`, `git commit`, `git push`, voir plus bas). Le code est actif en ligne une à dix minutes plus tard : l'état passe à **En ligne**.
+5. **Retirer** un code (puis refaire l'étape 4) le rend inutilisable : même un élève qui l'avait déjà saisi doit en retaper un autre. Un code dont la date est dépassée est refusé automatiquement (« expiré »).
+
+**Côté élève** : il tape le code une seule fois par appareil (la saisie accepte minuscules, majuscules et tiret). Il n'a plus à le retaper tant que le code reste en ligne et valable. Après 5 codes faux, la saisie est bloquée 15 secondes.
+
+À savoir :
+- **Aucun code en ligne = accès libre** (c'est l'état de départ, `js/acces.js` est vide). Le contrôle s'active dès qu'un premier code est publié.
+- Le site ne contient que les **empreintes SHA-256** des codes, jamais les codes. Les codes en clair ne sont connus que du navigateur du formateur (sur le poste où il les a créés). Sur un autre poste, un code créé ailleurs apparaît comme « inconnu sur ce poste » : il fonctionne toujours, mais il faut le retrouver ou en créer un nouveau.
+- Comme pour le code formateur, c'est un **verrou, pas une sécurité forte** : le site est statique, et les images restent accessibles à qui connaît leur adresse. Il empêche l'élève ou le passant d'entrer dans la formation sans le code.
 
 ## Élèves, bilans et récapitulatif du formateur
 

@@ -92,9 +92,60 @@
     ecrit(CLE_ELEVES, tous);
   }
 
+  // ---------- Code d'accès à la formation (créé et donné par le formateur) ----------
+  // js/acces.js liste les codes valables sous forme d'empreintes SHA-256 : { h, groupe, fin }.
+  // Liste vide = accès libre. Le formateur gère la liste dans « Espace formateur > Codes d'accès ».
+  const CLE_ACCES = "r408.acces";       // code validé sur cet appareil (son empreinte)
+  const CLE_CODES = "r408.codes";       // brouillon du formateur : codes à publier / à retirer, codes en clair
+  const ACCES = window.ACCES || null;
+  const codesPublies = () => (ACCES && Array.isArray(ACCES.codes) ? ACCES.codes : []);
+  const normCode = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const empreinteCode = (s) => sha256("R408-ACCES|" + normCode(s));
+  const aujourdhui = () => maintenant().slice(0, 10);
+  const expire = (c) => !!c.fin && c.fin < aujourdhui();       // valable jusqu'à la fin du jour indiqué
+  const accesLibre = () => !!ACCES && codesPublies().length === 0;
+
+  // Le code retenu sur cet appareil est-il toujours en ligne et valable ? (sinon le formateur l'a retiré ou il a expiré)
+  function accesValide() {
+    const m = lit(CLE_ACCES, null);
+    const c = m && codesPublies().find((x) => x.h === m.h);
+    return c && !expire(c) ? c : null;
+  }
+  const groupeAcces = () => (accesValide() || {}).groupe || "";
+
+  function acceder() {
+    if (accesLibre() || accesValide()) return afficheIdent();
+    $("#f-acces").reset();
+    $("#acces-erreur").textContent = ACCES ? "" : "Le fichier des codes d'accès est introuvable. Préviens ton formateur.";
+    montre("acces");
+    setTimeout(() => $("#i-acces").focus(), 50);
+  }
+  let echecsCode = 0, bloqueJusqua = 0;
+  $("#f-acces").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const err = $("#acces-erreur");
+    const attente = Math.ceil((bloqueJusqua - Date.now()) / 1000);
+    if (attente > 0) { err.textContent = `Trop d'essais. Patiente ${attente} seconde(s).`; return; }
+    const saisie = normCode($("#i-acces").value);
+    if (!saisie) return;
+    const h = empreinteCode(saisie);
+    const c = codesPublies().find((x) => x.h === h);
+    if (!c) {
+      if (++echecsCode % 5 === 0) bloqueJusqua = Date.now() + 15000;
+      err.textContent = "Code incorrect. Vérifie auprès de ton formateur.";
+      return;
+    }
+    if (expire(c)) { err.textContent = `Ce code n'est plus valable (jusqu'au ${dateFr(c.fin)}). Demande un nouveau code à ton formateur.`; return; }
+    echecsCode = 0;
+    ecrit(CLE_ACCES, { h });
+    afficheIdent();
+  });
+  $("#bt-acces-retour").addEventListener("click", () => montre("accueil"));
+
   // ---------- Identification ----------
   function afficheIdent() {
     $("#f-ident").reset();
+    $("#i-classe").value = groupeAcces();      // la classe vient du code d'accès (modifiable)
     const tous = eleves();
     const ids = Object.keys(tous).sort((a, b) => (tous[b].vu || "").localeCompare(tous[a].vu || "")).slice(0, 12);
     $("#eleves-connus").innerHTML = ids.length
@@ -153,8 +204,8 @@
   }
   document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => { groupe = o.dataset.groupe; afficheMenu(); }));
   // ENTRER mène toujours à l'identification : sur un poste partagé, chaque élève se signale
-  $("#bt-entrer").addEventListener("click", afficheIdent);
-  $("#bt-menu-retour").addEventListener("click", () => { courant = null; ecrit(CLE_COURANT, null); afficheIdent(); });
+  $("#bt-entrer").addEventListener("click", acceder);
+  $("#bt-menu-retour").addEventListener("click", () => { courant = null; ecrit(CLE_COURANT, null); acceder(); });
 
   // ---------- Export / import CSV (ouvrable dans Excel) ----------
   const COLONNES = ["Nom", "Prénom", "Classe", "Onglet", "Code", "Module", "Questions", "Justes", "Erreurs",
@@ -166,15 +217,18 @@
         m.questions.length, r.vert, r.jaune, appreciation(r.jaune), r.meilleur, r.essais, r.date];
     });
   }
-  function telecharge(nomFichier, lignes) {
-    const cell = (v) => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const texte = "﻿" + [COLONNES, ...lignes].map((l) => l.map(cell).join(";")).join("\r\n");
+  function telechargeTexte(nomFichier, texte, type) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([texte], { type: "text/csv;charset=utf-8" }));
+    a.href = URL.createObjectURL(new Blob([texte], { type }));
     a.download = nomFichier.replace(/[^\w.-]+/g, "_");
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function telecharge(nomFichier, lignes) {
+    const cell = (v) => { const s = String(v ?? ""); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const texte = "﻿" + [COLONNES, ...lignes].map((l) => l.map(cell).join(";")).join("\r\n");
+    telechargeTexte(nomFichier, texte, "text/csv;charset=utf-8");
   }
   function lisCSV(texte) {
     texte = texte.replace(/^﻿/, "");
@@ -257,10 +311,14 @@
 
   // ---------- Espace formateur ----------
   let formateurOuvert = sessionStorage.getItem("r408.formateur") === "1";
+  let vueFormateur = "recap";                   // "recap" (tableau des élèves) ou "codes" (codes d'accès)
   function afficheFormateur() {
+    const recap = formateurOuvert && vueFormateur === "recap", codes = formateurOuvert && vueFormateur === "codes";
     $("#form-code").style.display = formateurOuvert ? "none" : "";
-    $("#form-tableau").style.display = formateurOuvert ? "" : "none";
-    document.querySelectorAll("#form-boutons > :not(#bt-form-retour)").forEach((b) => { b.style.display = formateurOuvert ? "" : "none"; });
+    $("#form-tableau").style.display = recap ? "" : "none";
+    $("#form-codes").style.display = codes ? "" : "none";
+    document.querySelectorAll("#form-boutons .v-recap").forEach((b) => { b.style.display = recap ? "" : "none"; });
+    document.querySelectorAll("#form-boutons .v-codes").forEach((b) => { b.style.display = codes ? "" : "none"; });
     if (!formateurOuvert) {
       $("#f-code").reset();
       $("#code-erreur").textContent = "";
@@ -268,6 +326,7 @@
       setTimeout(() => $("#i-code").focus(), 50);
       return;
     }
+    if (codes) return afficheCodes();
     const tous = eleves();
     const ids = Object.keys(tous).sort((a, b) =>
       (tous[a].classe + tous[a].nom + tous[a].prenom).localeCompare(tous[b].classe + tous[b].nom + tous[b].prenom, "fr"));
@@ -290,7 +349,91 @@
     $("#form-table").innerHTML = h + "</tbody>";
     montre("formateur");
   }
-  $("#bt-formateur").addEventListener("click", afficheFormateur);
+  // ----- Codes d'accès : le formateur les crée ici, les publie dans js/acces.js, puis les donne aux élèves -----
+  // Le brouillon (localStorage de ce poste) garde les codes en clair, que le site publié ne contient jamais :
+  // { ajouts: [{ h, code, groupe, fin }] à publier, retraits: [h] à retirer, memo: { h: code } codes en clair }
+  const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32 signes, sans 0/O ni 1/I (faciles à dicter)
+  function codeAuHasard() {
+    const s = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => ALPHABET[v % 32]).join("");
+    return s.slice(0, 4) + "-" + s.slice(4);
+  }
+  function lignesCodes() {
+    const d = lit(CLE_CODES, {});
+    d.ajouts = d.ajouts || []; d.retraits = d.retraits || []; d.memo = d.memo || {};
+    const enLigne = new Set(codesPublies().map((c) => c.h));
+    // ce qui est désormais en ligne n'est plus « à publier » ; un retrait effectué n'est plus « à retirer »
+    d.ajouts = d.ajouts.filter((a) => { if (enLigne.has(a.h)) { d.memo[a.h] = a.code; return false; } return true; });
+    d.retraits = d.retraits.filter((h) => enLigne.has(h));
+    ecrit(CLE_CODES, d);
+    const l = codesPublies().map((c) => ({ ...c, code: d.memo[c.h] || "", etat: d.retraits.includes(c.h) ? "retrait" : "ligne" }));
+    d.ajouts.forEach((a) => l.push({ h: a.h, groupe: a.groupe, fin: a.fin, code: a.code, etat: "ajout" }));
+    return { d, l };
+  }
+  // Contenu du fichier js/acces.js : codes en ligne (sauf retraits) + nouveaux codes, en empreintes seulement
+  function contenuAcces() {
+    const garde = lignesCodes().l.filter((c) => c.etat !== "retrait");
+    const lignes = garde.map((c) => `    { h: "${c.h}", groupe: ${JSON.stringify(c.groupe || "")}, fin: ${JSON.stringify(c.fin || "")} },`);
+    return "/* Codes d'accès des élèves — fichier produit par l'espace formateur le " + dateFr(aujourdhui()) + ".\n" +
+      "   Il ne contient que des empreintes SHA-256 : les codes eux-mêmes n'y figurent pas.\n" +
+      "   Liste vide = accès libre à la formation. */\n" +
+      "window.ACCES = {\n  codes: [\n" + lignes.join("\n") + (lignes.length ? "\n" : "") + "  ],\n};\n";
+  }
+  function afficheCodes() {
+    const { d, l } = lignesCodes();
+    const nbLigne = l.filter((c) => c.etat !== "ajout").length;
+    $("#codes-resume").textContent = nbLigne
+      ? `${nbLigne} code(s) en ligne : les élèves doivent en saisir un pour entrer dans la formation.`
+      : "Aucun code en ligne : pour l'instant, tout le monde peut entrer. Créez un code, puis publiez-le.";
+    const nb = d.ajouts.length + d.retraits.length;
+    $("#codes-publier").style.display = nb ? "" : "none";
+    $("#codes-publier-txt").textContent = `${nb} modification(s) pas encore en ligne. Téléchargez acces.js, remplacez-le dans le dossier js du site, puis publiez (voir le README).`;
+    const bt = (act, h, txt) => `<button class="mini" data-act="${act}" data-h="${h}">${txt}</button>`;
+    let h = "<thead><tr><th class='g'>Classe ou groupe</th><th>Code à donner aux élèves</th><th>Valable jusqu'au</th><th>État</th><th></th></tr></thead><tbody>";
+    if (!l.length) h += "<tr><td colspan='5' class='vide'>Aucun code pour l'instant.</td></tr>";
+    for (const c of l) {
+      const etat = { ligne: "En ligne", ajout: "À publier", retrait: "À retirer" }[c.etat] + (c.etat !== "ajout" && expire(c) ? " · expiré" : "");
+      const code = c.code ? `<span class="code-clair">${echappe(c.code)}</span>` : "<span class='vide' title='Ce code a été créé sur un autre appareil : seule son empreinte est connue ici.'>inconnu sur ce poste</span>";
+      h += `<tr class="etat-${c.etat}"><td class="g">${echappe(c.groupe) || "—"}</td><td>${code}</td><td>${c.fin ? dateFr(c.fin) : "sans limite"}</td>` +
+        `<td>${etat}</td><td class="actions">${c.code ? bt("copier", c.h, "Copier") : ""}` +
+        (c.etat === "ligne" ? bt("retirer", c.h, "Retirer") : c.etat === "retrait" ? bt("annuler", c.h, "Annuler le retrait") : bt("supprimer", c.h, "Supprimer")) + "</td></tr>";
+    }
+    $("#codes-table").innerHTML = h + "</tbody>";
+    montre("formateur");
+  }
+  $("#codes-table").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-act]");
+    if (!b) return;
+    const { d, l } = lignesCodes(), h = b.dataset.h, c = l.find((x) => x.h === h);
+    if (b.dataset.act === "copier") {
+      if (navigator.clipboard) navigator.clipboard.writeText(c.code).then(() => { b.textContent = "Copié ✓"; }, () => prompt("Copiez le code :", c.code));
+      else prompt("Copiez le code :", c.code);
+      return;
+    }
+    if (b.dataset.act === "retirer") d.retraits.push(h);
+    else if (b.dataset.act === "annuler") d.retraits = d.retraits.filter((x) => x !== h);
+    else if (b.dataset.act === "supprimer") d.ajouts = d.ajouts.filter((x) => x.h !== h);
+    ecrit(CLE_CODES, d);
+    afficheCodes();
+  });
+  $("#f-codes").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const err = $("#codes-erreur"), groupe = $("#c-groupe").value.trim().toUpperCase(), fin = $("#c-fin").value;
+    const code = $("#c-code").value.trim().toUpperCase() || codeAuHasard();
+    if (normCode(code).length < 4) { err.textContent = "Le code doit avoir au moins 4 lettres ou chiffres."; return; }
+    if (fin && fin < aujourdhui()) { err.textContent = "La date de fin est déjà passée."; return; }
+    const h = empreinteCode(code), { d, l } = lignesCodes();
+    if (l.some((c) => c.h === h)) { err.textContent = "Ce code existe déjà."; return; }
+    d.ajouts.push({ h, code, groupe, fin });
+    ecrit(CLE_CODES, d);
+    err.textContent = "";
+    $("#f-codes").reset();
+    afficheCodes();
+  });
+  $("#bt-codes-telecharger").addEventListener("click", () => telechargeTexte("acces.js", contenuAcces(), "text/javascript;charset=utf-8"));
+  $("#bt-form-codes").addEventListener("click", () => { vueFormateur = "codes"; afficheFormateur(); });
+  $("#bt-form-recap").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });
+
+  $("#bt-formateur").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });
   $("#f-code").addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (sha256($("#i-code").value.trim().toUpperCase()) === EMPREINTE_CODE) {
@@ -489,7 +632,7 @@
       else if (e.key === "Enter" && termine) $("#bt-suivant").click();
     } else if (ecranCourant === "aide" && (e.key === "Escape" || e.key === "Enter")) montre("question");
     else if (ecranCourant === "intro" && e.key === "Enter") $("#bt-go").click();
-    else if (ecranCourant === "accueil" && e.key === "Enter") afficheIdent();
+    else if (ecranCourant === "accueil" && e.key === "Enter") acceder();
   });
 
   try { localStorage.removeItem("r408.resultats"); } catch { /* ancienne version, sans nom d'élève */ }
