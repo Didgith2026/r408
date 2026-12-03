@@ -437,6 +437,19 @@
     $("#f-codes").reset();
     afficheCodes();
   });
+  // Copie du contenu d'acces.js dans le presse-papiers : « Publier les codes.bat » le lit directement,
+  // ce qui évite les navigateurs qui bloquent ou déplacent le téléchargement d'un fichier .js
+  $("#bt-codes-copier").addEventListener("click", async (ev) => {
+    const b = ev.currentTarget, texte = contenuAcces();
+    let ok = false;
+    try { await navigator.clipboard.writeText(texte); ok = true; } catch {
+      const t = document.createElement("textarea");
+      t.value = texte; document.body.appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch { /* refusé */ }
+      t.remove();
+    }
+    b.textContent = ok ? "Copié ✓ — lancez « Publier les codes.bat »" : "Copie impossible : utilisez Télécharger";
+  });
   $("#bt-codes-telecharger").addEventListener("click", () => telechargeTexte("acces.js", contenuAcces(), "text/javascript;charset=utf-8"));
   $("#bt-form-codes").addEventListener("click", () => { vueFormateur = "codes"; afficheFormateur(); });
   $("#bt-form-recap").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });

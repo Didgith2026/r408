@@ -160,7 +160,8 @@ label.bt-texte { cursor: pointer; }
 .ligne-form .bt-vert { font-size: 18px; padding: 10px 22px; }
 .avertissement { display: flex; align-items: center; gap: 16px; margin: 0 0 10px; padding: 10px 14px;
   border: 2px solid #e0a800; border-radius: 8px; background: #fff3cd; font-size: 15px; font-weight: 600; }
-.avertissement .bt-vert { flex: none; margin-left: auto; font-size: 16px; padding: 8px 18px; }
+.avertissement .boutons-publier { flex: none; margin-left: auto; display: flex; gap: 10px; }
+.avertissement .bt-vert { font-size: 16px; padding: 8px 18px; }
 .tableau .code-clair { font-family: Consolas, "Courier New", monospace; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
 .tableau td.actions { white-space: nowrap; }
 .mini { margin: 0 3px; padding: 4px 10px; border: 1px solid #888; border-radius: 6px; background: #fff; font-size: 14px; }
