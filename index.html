@@ -6,7 +6,7 @@
 <title>R408 – Formation à la prévention des risques liés au travail en hauteur</title>
 <meta name="description" content="QCM de formation R408 : échafaudages, travail en hauteur, législation.">
 <link rel="icon" href="img/logoeducR408.png">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <div id="cadre">
@@ -94,12 +94,16 @@
      <button type="submit" class="bt-vert">＋ Créer le code</button>
     </form>
     <p id="codes-erreur" class="erreur"></p>
-    <div id="codes-publier" class="avertissement">
-     <span id="codes-publier-txt"></span>
-     <span class="boutons-publier">
-      <button id="bt-codes-copier" class="bt-vert">📋 Copier le contenu</button>
-      <button id="bt-codes-telecharger" class="bt-vert">⬇ Télécharger acces.js</button>
-     </span>
+    <div id="codes-statut" class="statut attente">
+     <div class="statut-ligne"><span id="codes-statut-titre">⏳ Vérification de ce qui est en ligne…</span>
+      <button id="bt-codes-verifier" class="mini">🔄 Vérifier maintenant</button></div>
+     <p id="codes-statut-detail" class="statut-detail"></p>
+     <ol id="codes-etapes" class="etapes" style="display:none">
+      <li>Cliquez sur <button id="bt-codes-copier" class="bt-vert">📋 Copier le contenu</button>
+       <button id="bt-codes-telecharger" class="mini">⬇ ou télécharger acces.js</button></li>
+      <li>Sur ce PC, double-cliquez sur <b>« Publier sur GitHub.bat »</b> (dossier R408WEB), vérifiez la liste affichée, puis tapez <b>O</b>.</li>
+      <li>Attendez : cette page vérifie toute seule toutes les 10 secondes et passera au vert dès que c'est en ligne (en général 30 à 90 secondes).</li>
+     </ol>
     </div>
     <div class="defile"><table id="codes-table" class="tableau"></table></div>
    </div>
@@ -192,6 +196,6 @@
 <div id="tourner">Tournez votre appareil à l'horizontale ↻</div>
 <script src="js/data.js?v=5"></script>
 <script>document.write('<script src="js/acces.js?t=' + Date.now() + '"><\/script>');</script>
-<script src="js/app.js?v=8"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>

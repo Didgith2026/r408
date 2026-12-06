@@ -354,18 +354,80 @@
   // { ajouts: [{ h, code, groupe, fin }] à publier, retraits: [h] à retirer, memo: { h: code } codes en clair }
   const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32 signes, sans 0/O ni 1/I (faciles à dicter)
   function codeAuHasard() {
-    const s = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => ALPHABET[v % 32]).join("");
-    return s.slice(0, 4) + "-" + s.slice(4);
+    // 12 signes sur 32 = 32^12 (environ 1,2 x 10^18) possibilités : hors de portée d'une recherche exhaustive sur l'empreinte publiée.
+    // (256 est un multiple de 32 : v % 32 est parfaitement uniforme, sans biais.)
+    const s = Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) => ALPHABET[v % 32]).join("");
+    return s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8);
   }
+  // ----- Suivi de la mise en ligne -----
+  // Le fichier js/acces.js chargé à l'ouverture de la page reste figé : il ne dit pas ce qui est en ligne MAINTENANT.
+  // On relit donc le fichier du site publié (adresse unique à chaque lecture, pour passer outre tous les caches)
+  // et on le compare à ce que le formateur veut publier.
+  const URL_ACCES_EN_LIGNE = "https://didgith2026.github.io/r408/js/acces.js";
+  const live = { codes: null, verifieA: 0, reussieA: 0, erreur: "", enCours: false };
+  const hms = (t) => new Date(t).toLocaleTimeString("fr-FR");
+  const duree = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s"; };
+  function lisAcces(txt) {                       // lecture du fichier sans l'exécuter
+    if (!/window\.ACCES\s*=/.test(txt)) throw new Error("fichier inattendu");
+    const re = /\{\s*h:\s*"([0-9a-f]{64})"\s*,\s*groupe:\s*("(?:[^"\\]|\\.)*")\s*,\s*fin:\s*("(?:[^"\\]|\\.)*")\s*,?\s*\}/g;
+    const out = []; let m;
+    while ((m = re.exec(txt))) out.push({ h: m[1], groupe: JSON.parse(m[2]), fin: JSON.parse(m[3]) });
+    if (out.length !== (txt.match(/\bh:\s*"[0-9a-f]{64}"/g) || []).length) throw new Error("lecture incomplète");
+    return out;
+  }
+  const baseCodes = () => live.codes || codesPublies();     // ce qui est réellement en ligne (à défaut : le fichier local)
+  const codesVisible = () => formateurOuvert && vueFormateur === "codes" && $("#ecran-formateur").classList.contains("actif");
+  const nbEnAttente = () => { const d = lit(CLE_CODES, {}); return (d.ajouts || []).length + (d.retraits || []).length; };
+  async function verifieEnLigne() {
+    if (live.enCours) return;
+    live.enCours = true; majStatut();
+    try {
+      const r = await fetch(URL_ACCES_EN_LIGNE + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      live.codes = lisAcces(await r.text()); live.erreur = ""; live.reussieA = Date.now();
+    } catch (e) { live.erreur = (e && e.message) || "échec"; }
+    live.verifieA = Date.now(); live.enCours = false;
+    if (codesVisible()) afficheCodes(); else majStatut();
+  }
+  function majStatut() {
+    const el = $("#codes-statut");
+    if (!el) return;
+    const d = lit(CLE_CODES, {}), nb = (d.ajouts || []).length + (d.retraits || []).length;
+    let k, titre, detail = "";
+    if (live.enCours && !live.verifieA) { k = "attente"; titre = "⏳ Vérification de ce qui est en ligne…"; }
+    else if (live.erreur) {
+      k = "erreur"; titre = "⚠ Impossible de vérifier ce qui est en ligne";
+      detail = `(${live.erreur}) ` + (live.codes
+        ? `Les états ci-dessous datent de la dernière vérification réussie, à ${hms(live.reussieA)}, et peuvent être dépassés.`
+        : "Les états ci-dessous viennent du fichier local et peuvent être faux.") +
+        " Vérifiez la connexion : nouvel essai automatique toutes les 10 secondes.";
+    } else if (nb) {
+      k = "attente"; titre = `⏳ ${nb} modification(s) pas encore en ligne`;
+      detail = d.copie
+        ? `Contenu copié il y a ${duree(Date.now() - d.copie)}. Une fois « Publier sur GitHub.bat » terminé, comptez 30 à 90 secondes : cette page se met à jour toute seule.`
+        : "Suivez les 3 étapes ci-dessous.";
+    } else { k = "ok"; titre = "✔ À jour : tout ce qui est ci-dessous est bien en ligne"; }
+    if (live.verifieA && !live.erreur) detail += ` Vérifié à ${hms(live.verifieA)}${live.enCours ? " (nouvelle vérification…)" : ""}.`;
+    el.className = "statut " + k;
+    $("#codes-statut-titre").textContent = titre;
+    $("#codes-statut-detail").textContent = detail.trim();
+    $("#codes-etapes").style.display = nb ? "" : "none";
+    const bv = $("#bt-codes-verifier");
+    bv.disabled = live.enCours; bv.textContent = live.enCours ? "⏳ Vérification…" : "🔄 Vérifier maintenant";
+  }
+  setInterval(() => { if (codesVisible()) majStatut(); }, 1000);
+  setInterval(() => { if (codesVisible() && !live.enCours && (nbEnAttente() || live.erreur || !live.verifieA)) verifieEnLigne(); }, 10000);
+
   function lignesCodes() {
     const d = lit(CLE_CODES, {});
     d.ajouts = d.ajouts || []; d.retraits = d.retraits || []; d.memo = d.memo || {};
-    const enLigne = new Set(codesPublies().map((c) => c.h));
+    const enLigne = new Set(baseCodes().map((c) => c.h));
     // ce qui est désormais en ligne n'est plus « à publier » ; un retrait effectué n'est plus « à retirer »
     d.ajouts = d.ajouts.filter((a) => { if (enLigne.has(a.h)) { d.memo[a.h] = a.code; return false; } return true; });
     d.retraits = d.retraits.filter((h) => enLigne.has(h));
+    if (!d.ajouts.length && !d.retraits.length) delete d.copie;
     ecrit(CLE_CODES, d);
-    const l = codesPublies().map((c) => ({ ...c, code: d.memo[c.h] || "", etat: d.retraits.includes(c.h) ? "retrait" : "ligne" }));
+    const l = baseCodes().map((c) => ({ ...c, code: d.memo[c.h] || "", etat: d.retraits.includes(c.h) ? "retrait" : "ligne" }));
     d.ajouts.forEach((a) => l.push({ h: a.h, groupe: a.groupe, fin: a.fin, code: a.code, etat: "ajout" }));
     return { d, l };
   }
@@ -384,9 +446,8 @@
     $("#codes-resume").textContent = nbLigne
       ? `${nbLigne} code(s) en ligne : les élèves doivent en saisir un pour entrer dans la formation.`
       : "Aucun code en ligne : pour l'instant, tout le monde peut entrer. Créez un code, puis publiez-le.";
-    const nb = d.ajouts.length + d.retraits.length;
-    $("#codes-publier").style.display = nb ? "" : "none";
-    $("#codes-publier-txt").textContent = `${nb} modification(s) pas encore en ligne. Cliquez sur « Copier le contenu », puis double-cliquez sur « Publier les codes.bat » (dossier R408WEB).`;
+    majStatut();
+    if (!live.verifieA && !live.enCours) verifieEnLigne();
     const bt = (act, h, txt) => `<button class="mini" data-act="${act}" data-h="${h}">${txt}</button>`;
     let h = "<thead><tr><th class='g'>Classe ou groupe</th><th>Code à donner aux élèves</th><th>Valable jusqu'au</th><th>État</th><th></th></tr></thead><tbody>";
     if (!l.length) h += "<tr><td colspan='5' class='vide'>Aucun code pour l'instant.</td></tr>";
@@ -437,7 +498,7 @@
     $("#f-codes").reset();
     afficheCodes();
   });
-  // Copie du contenu d'acces.js dans le presse-papiers : « Publier les codes.bat » le lit directement,
+  // Copie du contenu d'acces.js dans le presse-papiers : « Publier sur GitHub.bat » le lit directement,
   // ce qui évite les navigateurs qui bloquent ou déplacent le téléchargement d'un fichier .js
   $("#bt-codes-copier").addEventListener("click", async (ev) => {
     const b = ev.currentTarget, texte = contenuAcces();
@@ -448,8 +509,12 @@
       try { ok = document.execCommand("copy"); } catch { /* refusé */ }
       t.remove();
     }
-    b.textContent = ok ? "Copié ✓ — lancez « Publier les codes.bat »" : "Copie impossible : utilisez Télécharger";
+    if (ok) { const { d } = lignesCodes(); d.copie = Date.now(); ecrit(CLE_CODES, d); }
+    b.textContent = ok ? "Copié ✓" : "Copie impossible : utilisez Télécharger";
+    setTimeout(() => { b.textContent = "📋 Copier le contenu"; }, 5000);
+    majStatut();
   });
+  $("#bt-codes-verifier").addEventListener("click", verifieEnLigne);
   $("#bt-codes-telecharger").addEventListener("click", () => telechargeTexte("acces.js", contenuAcces(), "text/javascript;charset=utf-8"));
   $("#bt-form-codes").addEventListener("click", () => { vueFormateur = "codes"; afficheFormateur(); });
   $("#bt-form-recap").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });
