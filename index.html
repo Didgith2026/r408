@@ -6,7 +6,7 @@
 <title>R408 – Formation à la prévention des risques liés au travail en hauteur</title>
 <meta name="description" content="QCM de formation R408 : échafaudages, travail en hauteur, législation.">
 <link rel="icon" href="img/logoeducR408.png">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div id="cadre">
@@ -49,6 +49,7 @@
      <label>Classe ou groupe <span class="facultatif">(facultatif)</span> <input id="i-classe" maxlength="20"></label>
      <button type="submit" class="bt-vert">Commencer ▶</button>
     </form>
+    <p id="ident-sync-info" class="aide-txt" style="display:none">☁ Tes résultats (nom, classe, modules faits, nombre d'erreurs) sont envoyés automatiquement à ton formateur.</p>
     <div id="eleves-connus"></div>
    </div>
    <button id="bt-ident-retour" class="bt-texte" style="left:30px;top:740px">◀ Accueil</button>
@@ -80,6 +81,10 @@
    <div id="form-tableau" class="panneau" style="left:20px;top:20px;width:1240px;height:700px">
     <h2>Récapitulatif des élèves</h2>
     <p id="form-resume" class="aide-txt"></p>
+    <p id="cloud-ligne" class="aide-txt" style="display:none">
+     <button id="bt-form-cloud" class="mini">☁ Recharger les résultats des élèves (Google Sheets)</button>
+     <button id="bt-form-cle" class="mini" title="Changer la clé de lecture">🔑 clé</button>
+     <span id="cloud-etat"></span></p>
     <p class="legende-tab"><span class="c0">0</span> aucune erreur <span class="c1">1-2</span> erreurs <span class="c3">3+</span> à refaire
      — le chiffre est le nombre d'erreurs au dernier essai ; survoler une case pour le détail.</p>
     <div class="defile"><table id="form-table" class="tableau matrice"></table></div>
@@ -133,6 +138,7 @@
     <button class="onglet" data-groupe="tech" role="tab">TECHNOLOGIE</button>
    </nav>
    <div id="grille" class="grille"></div>
+   <span id="sync-etat" class="sync-etat" style="display:none"></span>
    <button id="bt-menu-retour" class="bt-texte" style="left:30px;top:740px">◀ Changer d'élève</button>
    <button id="bt-mon-bilan" class="bt-texte vert" style="left:1070px;top:740px">📋 Mon bilan</button>
   </section>
@@ -196,6 +202,7 @@
 <div id="tourner">Tournez votre appareil à l'horizontale ↻</div>
 <script src="js/data.js?v=5"></script>
 <script>document.write('<script src="js/acces.js?t=' + Date.now() + '"><\/script>');</script>
-<script src="js/app.js?v=11"></script>
+<script src="js/sync.js?v=1"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

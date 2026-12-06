@@ -105,10 +105,14 @@
   const expire = (c) => !!c.fin && c.fin < aujourdhui();       // valable jusqu'à la fin du jour indiqué
   const accesLibre = () => !!ACCES && codesPublies().length === 0;
 
+  const SYNC = window.SYNC || {};               // js/sync.js : adresse du script Google (vide = pas d'envoi des résultats)
+  const syncActive = () => !!SYNC.url;
   // Le code retenu sur cet appareil est-il toujours en ligne et valable ? (sinon le formateur l'a retiré ou il a expiré)
   function accesValide() {
     const m = lit(CLE_ACCES, null);
     const c = m && codesPublies().find((x) => x.h === m.h);
+    // l'envoi des résultats prouve le code au script Google : un appareil qui n'a gardé que l'empreinte le retape une fois
+    if (c && syncActive() && !m.c) return null;
     return c && !expire(c) ? c : null;
   }
   const groupeAcces = () => (accesValide() || {}).groupe || "";
@@ -137,10 +141,67 @@
     }
     if (expire(c)) { err.textContent = `Ce code n'est plus valable (jusqu'au ${dateFr(c.fin)}). Demande un nouveau code à ton formateur.`; return; }
     echecsCode = 0;
-    ecrit(CLE_ACCES, { h });
+    ecrit(CLE_ACCES, { h, c: saisie });
     afficheIdent();
   });
   $("#bt-acces-retour").addEventListener("click", () => montre("accueil"));
+
+  // ---------- Envoi des résultats au formateur (Google Sheets) ----------
+  // Chaque résultat porte « sync » = la date de son dernier envoi réussi. Ce qui n'a pas été envoyé (pas de réseau,
+  // script en panne, code refusé…) est simplement renvoyé plus tard : aucune file d'attente à gérer, rien ne se perd.
+  // Le script remplace une ligne déjà reçue (même élève, même module) : renvoyer deux fois ne crée pas de doublon.
+  let envoiEnCours = false, erreurEnvoi = "", dernierEnvoi = 0;
+  const aEnvoyer = (e) => MODULES.filter((m) => { const r = e.resultats[m.code]; return r && r.sync !== r.date; });
+  async function postSync(corps) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await fetch(SYNC.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(corps), signal: ctl.signal });
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const messageErreur = (err) => {
+    const m = (err && err.message) || "";
+    if (err && err.name === "AbortError") return "serveur trop lent";
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "pas de connexion";
+    return { code: "code d'accès refusé", format: "format refusé", lignes: "format refusé", colonnes: "format refusé", vide: "format refusé" }[m] || m || "échec";
+  };
+  function majEtatEnvoi() {
+    const el = $("#sync-etat");
+    if (!el) return;
+    if (!syncActive()) { el.style.display = "none"; return; }
+    const e = eleveCourant(), n = e ? aEnvoyer(e).length : 0;
+    el.style.display = "";
+    el.className = "sync-etat " + (erreurEnvoi ? "ko" : envoiEnCours || n ? "cours" : "ok");
+    el.textContent = envoiEnCours ? "☁ Envoi de tes résultats au formateur…"
+      : erreurEnvoi ? `☁ ${n} résultat(s) pas encore envoyé(s) : ${erreurEnvoi}. Nouvel essai automatique.`
+      : n ? `☁ ${n} résultat(s) à envoyer…`
+      : dernierEnvoi ? "☁ Tes résultats sont envoyés au formateur ✔" : "☁ Tes résultats seront envoyés au formateur";
+  }
+  async function envoieResultats() {
+    if (!syncActive() || envoiEnCours || !courant) return;
+    const id = courant, e = eleves()[id];
+    if (!e) return;
+    const mods = aEnvoyer(e);
+    if (!mods.length) { majEtatEnvoi(); return; }
+    const acces = lit(CLE_ACCES, null);
+    envoiEnCours = true; majEtatEnvoi();
+    try {
+      const reduit = { ...e, resultats: Object.fromEntries(mods.map((m) => [m.code, e.resultats[m.code]])) };
+      const rep = await postSync({ action: "envoi", code: (acces && acces.c) || "", lignes: lignesEleve(reduit) });
+      if (!rep || !rep.ok) throw new Error((rep && rep.erreur) || "réponse inattendue");
+      const tous = eleves(), e2 = tous[id];
+      if (e2) {
+        mods.forEach((m) => { const r = e2.resultats[m.code]; if (r && r.date === e.resultats[m.code].date) r.sync = r.date; });
+        ecrit(CLE_ELEVES, tous);
+      }
+      erreurEnvoi = ""; dernierEnvoi = Date.now();
+    } catch (err) { erreurEnvoi = messageErreur(err); }
+    envoiEnCours = false; majEtatEnvoi();
+  }
+  setInterval(envoieResultats, 60000);                    // renvoi automatique de ce qui n'est pas parti
+  addEventListener("online", envoieResultats);
+  if (syncActive()) { const i = $("#ident-sync-info"); if (i) i.style.display = ""; }
 
   // ---------- Identification ----------
   function afficheIdent() {
@@ -163,6 +224,7 @@
     courant = id;
     ecrit(CLE_COURANT, id);
     afficheMenu();
+    envoieResultats();             // renvoie ce qui n'était pas encore parti (résultats faits avant l'activation, ou hors connexion)
   }
   $("#f-ident").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -201,6 +263,7 @@
       grille.appendChild(b);
     });
     montre("menu");
+    majEtatEnvoi();
   }
   document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => { groupe = o.dataset.groupe; afficheMenu(); }));
   // ENTRER mène toujours à l'identification : sur un poste partagé, chaque élève se signale
@@ -332,6 +395,7 @@
       (tous[a].classe + tous[a].nom + tous[a].prenom).localeCompare(tous[b].classe + tous[b].nom + tous[b].prenom, "fr"));
     const avecRes = ids.filter((id) => Object.keys(tous[id].resultats).length);
     $("#form-resume").textContent = `${ids.length} élève(s) enregistré(s) sur cet appareil, dont ${avecRes.length} avec au moins un module terminé.`;
+    majCloud();
     const cols = [...MODULES].sort((a, b) => (a.groupe === "tech") - (b.groupe === "tech"));
     let h = "<thead><tr><th class='g'>Élève</th><th>Classe</th><th>Faits</th>" +
       cols.map((m) => `<th class="code ${m.groupe}" title="${echappe(m.titre)} (${m.groupe === "leg" ? "Législation" : "Technologie"})">${m.code}</th>`).join("") +
@@ -517,7 +581,44 @@
   $("#bt-codes-verifier").addEventListener("click", verifieEnLigne);
   $("#bt-codes-telecharger").addEventListener("click", () => telechargeTexte("acces.js", contenuAcces(), "text/javascript;charset=utf-8"));
   $("#bt-form-codes").addEventListener("click", () => { vueFormateur = "codes"; afficheFormateur(); });
-  $("#bt-form-recap").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });
+  $("#bt-form-recap").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); chargeDepuisSheet(false); });
+
+  // ----- Résultats des élèves, relus depuis la feuille Google (envoyés automatiquement par les élèves) -----
+  const CLE_LECTURE = "r408.cle";             // clé de lecture du script Google, retenue sur le poste du formateur
+  let cloudEnCours = false, cloudMsg = "";
+  const recapVisible = () => formateurOuvert && vueFormateur === "recap" && $("#ecran-formateur").classList.contains("actif");
+  function majCloud() {
+    const l = $("#cloud-ligne");
+    if (!l) return;
+    l.style.display = syncActive() ? "" : "none";
+    $("#cloud-etat").textContent = cloudMsg;
+    $("#bt-form-cloud").disabled = cloudEnCours;
+  }
+  async function chargeDepuisSheet(redemanderCle) {
+    if (!syncActive() || cloudEnCours) return;
+    let cle = "";
+    try { cle = localStorage.getItem(CLE_LECTURE) || ""; } catch { /* navigation privée */ }
+    if (!cle || redemanderCle) {
+      cle = (prompt("Clé de lecture de la feuille Google (la valeur de CLE_LECTURE écrite dans le script) :") || "").trim();
+      if (!cle) return;
+    }
+    cloudEnCours = true; cloudMsg = "Chargement depuis Google Sheets…"; majCloud();
+    try {
+      const rep = await postSync({ action: "lire", cle });
+      if (!rep || !rep.ok) {
+        if (rep && rep.erreur === "cle") { try { localStorage.removeItem(CLE_LECTURE); } catch { /* rien */ } throw new Error("clé de lecture refusée"); }
+        throw new Error((rep && rep.erreur) || "réponse inattendue");
+      }
+      try { localStorage.setItem(CLE_LECTURE, cle); } catch { /* rien */ }
+      const recus = Math.max(0, rep.lignes.length - 1);
+      const maj = recus ? importe(rep.lignes) : 0;
+      cloudMsg = `${recus} résultat(s) dans la feuille, ${maj} nouveau(x) ou mis à jour — ${hms(Date.now())}`;
+    } catch (err) { cloudMsg = "⚠ " + messageErreur(err); }
+    cloudEnCours = false;
+    if (recapVisible()) afficheFormateur(); else majCloud();
+  }
+  $("#bt-form-cloud").addEventListener("click", () => chargeDepuisSheet(false));
+  $("#bt-form-cle").addEventListener("click", () => chargeDepuisSheet(true));       // changer la clé de lecture
 
   $("#bt-formateur").addEventListener("click", () => { vueFormateur = "recap"; afficheFormateur(); });
   $("#f-code").addEventListener("submit", (ev) => {
@@ -526,6 +627,7 @@
       formateurOuvert = true;
       sessionStorage.setItem("r408.formateur", "1");
       afficheFormateur();
+      chargeDepuisSheet(false);
     } else $("#code-erreur").textContent = "Code incorrect.";
   });
   $("#bt-form-retour").addEventListener("click", () => {
@@ -703,6 +805,7 @@
     msg.innerHTML = txt;
     enregistre(mod.code, vert, jaune);
     montre("fin");
+    envoieResultats();
   }
   $("#bt-fin").addEventListener("click", afficheMenu);
   $("#bt-recommencer").addEventListener("click", () => ouvreModule(mod));

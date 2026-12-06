@@ -46,6 +46,8 @@ Les élèves doivent taper un code pour entrer dans la formation (écran « Code
 
 ## Élèves, bilans et récapitulatif du formateur
 
+> **Envoi automatique des résultats (facultatif)** : voir [GUIDE_GOOGLE_SHEETS.md](GUIDE_GOOGLE_SHEETS.md). Une fois branché sur une feuille Google, les résultats des élèves arrivent tout seuls dans le récapitulatif (bouton **☁ Recharger**) ; sans cela, le principe ci-dessous (bilans CSV à importer) reste valable.
+
 **Côté élève**
 - Après **ENTRER**, l'élève tape son nom, son prénom et, s'il le veut, sa classe. Sur un poste partagé, les élèves déjà venus apparaissent : un clic sur son nom suffit.
 - Ses scores sont rangés à son nom : dernier essai, meilleur essai, nombre d'essais et date.

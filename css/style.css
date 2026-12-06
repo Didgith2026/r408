@@ -162,6 +162,12 @@ label.bt-texte { cursor: pointer; }
   border: 2px solid #e0a800; border-radius: 8px; background: #fff3cd; font-size: 15px; font-weight: 600; }
 .avertissement .boutons-publier { flex: none; margin-left: auto; display: flex; gap: 10px; }
 .avertissement .bt-vert { font-size: 16px; padding: 8px 18px; }
+.sync-etat { position: absolute; left: 270px; top: 750px; width: 780px; font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+.sync-etat.ok { color: #9be39f; }
+.sync-etat.cours { color: #ffe08a; }
+.sync-etat.ko { color: #ffb3b3; }
+#cloud-ligne { display: flex; align-items: center; gap: 10px; }
+#cloud-etat { font-weight: 600; }
 .statut { margin: 0 0 10px; padding: 10px 14px; border: 2px solid; border-radius: 8px; font-size: 15px; }
 .statut.ok { border-color: #2e9a3a; background: #e6f4e8; }
 .statut.attente { border-color: #e0a800; background: #fff3cd; }
