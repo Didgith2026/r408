@@ -41,7 +41,7 @@ function Get-EnLigne([string]$chemin) {
     return ,($r.RawContentStream.ToArray())
   } catch {
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return $null }
-    throw
+    return ,"ERREUR"   # 503, delai depasse... : GitHub est en train de publier, on reessaiera au prochain tour
   }
 }
 function Get-Empreintes([string]$txt) {
@@ -168,7 +168,7 @@ try {
   $restSupp = @($supprimes)
   $debut = Get-Date; $ok = $false; $etatGh = ""
   while ($true) {
-    $restants = @($restants | Where-Object { $oct = Get-EnLigne $_.Chemin; ($null -eq $oct) -or ((Get-BlobId $oct) -ne $_.Attendu) })
+    $restants = @($restants | Where-Object { $oct = Get-EnLigne $_.Chemin; ($null -eq $oct) -or ($oct -is [string]) -or ((Get-BlobId $oct) -ne $_.Attendu) })
     $restSupp = @($restSupp | Where-Object { $null -ne (Get-EnLigne $_) })
     $ecoule = [int]((Get-Date) - $debut).TotalSeconds
     if ($restants.Count -eq 0 -and $restSupp.Count -eq 0) { $ok = $true; break }
