@@ -55,8 +55,13 @@ try {
   $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
   Set-Location $Depot
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "git est introuvable sur ce PC." }
-  git rev-parse --is-inside-work-tree *> $null
-  if ($LASTEXITCODE -ne 0) { throw "Ce dossier n'est pas un depot git : $Depot" }
+  # Disque externe / FAT / exFAT : Windows n'y enregistre pas le proprietaire des fichiers et git refuse alors
+  # le depot ("dubious ownership"). On l'autorise pour CE lancement seulement (aucun reglage git permanent modifie).
+  $env:GIT_CONFIG_COUNT = "1"
+  $env:GIT_CONFIG_KEY_0 = "safe.directory"
+  $env:GIT_CONFIG_VALUE_0 = ($Depot -replace "\\", "/")
+  $verif = git rev-parse --is-inside-work-tree 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "Ce dossier n'est pas un depot git : $Depot`n  Message de git : $($verif -join ' ')" }
   $branche = (git rev-parse --abbrev-ref HEAD).Trim()
   if ($branche -ne "main") { Avert "Vous etes sur la branche '$branche' et non 'main' : GitHub Pages publie 'main'." }
 
