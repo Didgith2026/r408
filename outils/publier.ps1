@@ -60,6 +60,11 @@ try {
   $env:GIT_CONFIG_COUNT = "1"
   $env:GIT_CONFIG_KEY_0 = "safe.directory"
   $env:GIT_CONFIG_VALUE_0 = ($Depot -replace "\\", "/")
+  # PC ou git n'a pas encore d'identite : on utilise celle du depot pour cet enregistrement (rien n'est reglé durablement)
+  if (-not (git config user.email)) {
+    $env:GIT_AUTHOR_NAME = "Didgith2026"; $env:GIT_COMMITTER_NAME = "Didgith2026"
+    $env:GIT_AUTHOR_EMAIL = "364025091+Didgith2026@users.noreply.github.com"; $env:GIT_COMMITTER_EMAIL = $env:GIT_AUTHOR_EMAIL
+  }
   $verif = git rev-parse --is-inside-work-tree 2>&1
   if ($LASTEXITCODE -ne 0) { throw "Ce dossier n'est pas un depot git : $Depot`n  Message de git : $($verif -join ' ')" }
   $branche = (git rev-parse --abbrev-ref HEAD).Trim()
